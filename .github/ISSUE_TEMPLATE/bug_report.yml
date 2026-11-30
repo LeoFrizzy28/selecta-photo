@@ -1,64 +1,64 @@
-name: Segnalazione di un bug
-description: Qualcosa non funziona come previsto.
+name: Bug report
+description: Something does not work as expected.
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        **Non incollare mai la tua chiave API, il tuo `config.toml` o foto personali.** Per una
-        vulnerabilità di sicurezza usa la segnalazione privata (SECURITY.md).
+        **Never paste your API key, your `config.toml` or personal photos.** For a security
+        vulnerability use private reporting (SECURITY.md).
   - type: input
     id: versione
     attributes:
-      label: Versione
-      description: Output di `selecta --version`.
-      placeholder: selecta 0.3.0
+      label: Version
+      description: Output of `selecta --version`.
+      placeholder: selecta 1.0.0rc1 (Python 3.14.10)
     validations:
       required: true
   - type: dropdown
     id: installazione
     attributes:
-      label: Installazione
+      label: Installation
       options:
-        - Eseguibile Windows
-        - Eseguibile macOS (Apple Silicon)
-        - Eseguibile macOS (Intel)
-        - Eseguibile Linux
-        - pipx
+        - Windows executable
+        - macOS executable (Apple Silicon)
+        - macOS executable (Intel)
+        - Linux executable
+        - pipx / pip
         - Docker
-        - Sorgenti (sviluppo)
+        - Source (development)
     validations:
       required: true
   - type: input
     id: sistema
     attributes:
-      label: Sistema operativo e browser
+      label: Operating system and browser
       placeholder: Windows 11 23H2, Firefox 150
   - type: textarea
     id: passi
     attributes:
-      label: Passi per riprodurre
+      label: Steps to reproduce
       placeholder: |
-        1. Apro una cartella con ...
-        2. Premo ...
+        1. I open a folder with ...
+        2. I press ...
     validations:
       required: true
   - type: textarea
     id: atteso
     attributes:
-      label: Cosa ti aspettavi e cosa è successo
+      label: What you expected and what happened
     validations:
       required: true
   - type: textarea
     id: log
     attributes:
-      label: Log (facoltativo)
-      description: Output del terminale. Controlla che non contenga percorsi o dati che non vuoi rendere pubblici.
+      label: Log (optional)
+      description: Terminal output or the relevant lines of selecta.log. Check that it contains nothing you do not want to make public.
       render: text
   - type: checkboxes
     id: privacy
     attributes:
-      label: Controllo
+      label: Check
       options:
-        - label: Non ho incluso chiavi API, `config.toml` o foto personali.
+        - label: I have not included API keys, `config.toml` or personal photos.
           required: true

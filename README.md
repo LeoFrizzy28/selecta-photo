@@ -1,78 +1,280 @@
 # Selecta
 
-Open-source, local-first AI photo culling assistant. It groups similar shots, scores sharpness and exposure on your machine, asks a vision model (your own API key, or Ollama locally) to pick the best frame, and exports the approved photos to a `Selecta_selezione` subfolder.
+Open-source, local-first AI photo culling assistant. Selecta groups similar shots into scenes,
+scores sharpness, motion blur and exposure on your own computer, can ask a vision model to pick the
+best frame of each scene, and exports the photos you keep to a `Selecta_selezione` subfolder.
 
-> Stato: release candidate della versione 1.0. Il README completo, con screenshot e guida alle chiavi, è in preparazione.
+Repository: `github.com/LeoFrizzy28/selecta-photo` · Licence: MIT · Version: 1.0.0rc1 (release
+candidate)
 
-- Gira in locale (`127.0.0.1`), interfaccia nel browser.
-- Gli originali non lasciano mai il PC: al provider vanno solo anteprime da ~1024 px.
-- Nessuna telemetria, nessun account.
+## What it is and how it works
 
-## Installazione
+1. **Import** a folder of photos (JPEG and, with RAW support, CR2, CR3, NEF, NRW, ARW, SRF, SR2,
+   RAF, ORF, RW2, PEF, DNG). Selecta reads the capture date and makes reduced previews; RAW+JPEG
+   pairs count as one photo.
+2. **Local analysis**, without AI and without network: sharpness, motion blur, clipped highlights,
+   crushed shadows and near-duplicates. Similar shots taken close in time are grouped into scenes,
+   and each scene gets a recommended photo.
+3. **AI evaluation (optional).** Selecta sends the reduced previews of the candidate photos to a
+   vision model, which scores them and picks the best one of each scene. Obvious rejects (blurry,
+   and depending on the rigor level motion-blurred or badly exposed) are not sent, which saves
+   money. You choose the provider and use your own API key: Anthropic, OpenAI or Google Gemini.
+   **Ollama** is a local alternative: the model runs on your own computer, with no key and no
+   cost. Genre profiles (aviation, nature, portrait, urban, automotive) and three rigor levels
+   tune what the AI looks for.
+4. **Review** the proposals, keep or reject photos, merge or split scenes. Selecta can learn from
+   your corrections.
+5. **Export** the kept photos (copies or hard links) into `Selecta_selezione`, and optionally write
+   XMP sidecar files (stars and colour labels) that darktable and other editors read.
 
-Tre modi, tutti solo su `127.0.0.1`. Dettagli, verifiche e limiti: [`docs/distribuzione.md`](docs/distribuzione.md).
+The interface is a page in your browser; the server runs on your computer and listens only on
+`127.0.0.1`.
 
-**Eseguibile (senza Python).** Scarica dalla pagina *Releases* l'archivio per il tuo sistema, controlla `SHA256SUMS`, estrai la cartella e avvia `selecta` (`selecta.exe` su Windows): il browser si apre da solo.
+### Privacy in brief
 
-| Sistema | File | Requisiti |
+- Your original photos never leave your computer and are never modified. Only reduced previews
+  (about 1024 px) go to the AI provider **you** chose, and only when you start an evaluation.
+  With Ollama on your own computer, nothing leaves it at all.
+- Your API key is stored only in `config.toml` in your user data folder. It never appears in logs,
+  responses or exported files.
+- No telemetry, no analytics, no account.
+- In your photo folder Selecta writes only to `Selecta_selezione` and to XMP files, and only when
+  you ask.
+
+Full details: [docs/privacy.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/privacy.md).
+
+## Install the standalone executable
+
+No Python needed. Download the archive for your system from the
+[Releases](https://github.com/LeoFrizzy28/selecta-photo/releases) page, check it against
+`SHA256SUMS` (`sha256sum -c SHA256SUMS --ignore-missing`) and extract it.
+
+| System | File | Requirements |
 | --- | --- | --- |
-| Windows | `selecta-<versione>-windows-x64.zip` | Windows 10/11, 64 bit |
-| macOS Apple Silicon | `selecta-<versione>-macos-arm64.tar.gz` | macOS 13 o successivo |
-| macOS Intel | `selecta-<versione>-macos-x86_64.tar.gz` | macOS 14 o successivo |
-| Linux | `selecta-<versione>-linux-x64.tar.gz` | x86-64 con **glibc 2.35 o successiva** (Ubuntu 22.04+, Debian 12+, Fedora 36+) |
+| Windows | `selecta-<version>-windows-x64.zip` | Windows 10/11, 64-bit (x64) |
+| macOS, Apple Silicon | `selecta-<version>-macos-arm64.tar.gz` | macOS 15 (Sequoia) or later |
+| macOS, Intel | `selecta-<version>-macos-x86_64.tar.gz` | macOS 14 (Sonoma) or later |
+| Linux | `selecta-<version>-linux-x64.tar.gz` | x86-64 with **glibc 2.35 or later** (Ubuntu 22.04+, Debian 12+, Fedora 36+) |
 
-- **Eseguibili non firmati** (non abbiamo un certificato): al primo avvio Windows mostra SmartScreen («Ulteriori informazioni» → «Esegui comunque»); macOS blocca l'apertura: su macOS 15 e successivi *Impostazioni di Sistema → Privacy e sicurezza → Apri comunque*, sulle versioni precedenti tasto destro → *Apri*, oppure `xattr -dr com.apple.quarantine <cartella>`. La notarizzazione Apple richiede un account a pagamento ed è rinviata.
-- **macOS Intel:** i RAW si leggono con una LibRaw più vecchia (rawpy 0.25.1, LibRaw 0.21: l'ultima con supporto ai Mac Intel). Alcune fotocamere recenti potrebbero non essere lette; i JPEG funzionano normalmente.
+### Start and stop
 
-**pipx (con Python 3.12+).** Il pacchetto non è ancora pubblicato su PyPI: per ora si installa la wheel (`pipx install "selecta_photo-<versione>-py3-none-any.whl[raw]"`, costruita come in `docs/distribuzione.md`). Dopo la pubblicazione:
+- **Double-click** `selecta.exe` (Windows), `Selecta.app` (macOS) or `selecta.desktop` (Linux; or
+  run `./selecta` from the extracted folder). The server starts and your browser opens on
+  Selecta.
+- **Closing the Selecta page stops the server** (after a short wait, so a reload does not stop
+  it). Work in progress (import, analysis, AI evaluation, export) keeps it running until it ends.
+- The **Quit Selecta** button at the bottom of the sidebar stops it immediately (it asks for
+  confirmation if something is still running).
+- Only one Selecta runs per user: starting it again opens the browser on the running instance.
+
+Command-line options (all optional):
+
+| Option | Effect |
+| --- | --- |
+| `--keep-running` | do not stop when the page is closed (stop with Quit or Ctrl+C) |
+| `--no-browser` | do not open the browser at start-up |
+| `--port PORT` | use this port on 127.0.0.1 (default: the one in `config.toml`, 8000, or the next free one) |
+| `--data-dir DIR` | keep `config.toml`, the database and the preview cache in this folder |
+| `--check-connection [URL ...]` | check the HTTPS connection to the AI providers and exit (no key is sent) |
+| `--version` | print the version |
+
+The environment variable `SELECTA_AUTO_QUIT=0` also turns automatic quitting off (as does
+`[app] auto_quit = false` in `config.toml`). If the browser does not open, the address is written
+in `selecta.log` and in `instance.json` in the data folder.
+
+### First start: unsigned executables
+
+The executables are not signed (we have no code-signing certificate), so the first start shows a
+warning:
+
+- **Windows (SmartScreen):** "Windows protected your PC" → **More info** → **Run anyway**.
+- **macOS 15 Sequoia and later (Gatekeeper):** the first start is blocked. Open **System Settings →
+  Privacy & Security**, scroll to the message about Selecta and click **Open Anyway**. On macOS 14:
+  right-click `Selecta.app` → **Open** → **Open**. Alternatively, in Terminal, from the extracted
+  folder: `xattr -dr com.apple.quarantine Selecta.app`.
+- **Linux:** extract the archive, then double-click `selecta.desktop` (on GNOME the first time:
+  right-click → **Allow Launching**) or run `./selecta` in a terminal. From the first start on, the
+  file manager shows the Selecta icon (see [docs/privacy.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/privacy.md#outside-the-data-folder-the-linux-icon)).
+  With Docker on SELinux systems see the [Docker](https://github.com/LeoFrizzy28/selecta-photo#docker) section.
+
+Download the executables only from this repository's Releases page and check them with
+`SHA256SUMS`.
+
+## Install with pipx or pip
+
+Requires **Python 3.12, 3.13 or 3.14**. The PyPI package is called `selecta-photo`; the command is
+`selecta`. The `[raw]` extra adds RAW support (rawpy/LibRaw); without it, JPEGs work and RAW files
+are reported as not supported.
 
 ```bash
-pipx install "selecta-photo[raw]"   # [raw]: supporto RAW (rawpy/LibRaw), facoltativo
-selecta                             # opzioni: --port, --data-dir, --no-browser, --version
+pipx install "selecta-photo[raw]"
+selecta
 ```
 
-**Docker:** vedi `Dockerfile` e `docs/distribuzione.md`. Pubblica la porta **solo** come `127.0.0.1:8000:8000`: con `-p 8000:8000` l'app sarebbe raggiungibile da tutta la rete locale.
+or, in a virtual environment, `python -m pip install "selecta-photo[raw]"`.
 
-Foto di prova libere da diritti (CC0): `samples/photos/` (provenienza in `samples/FONTI.md`).
+Release candidates (such as the current `1.0.0rc1`) are published only to TestPyPI; the commands
+above work once the final version is on PyPI. Until then, build the wheel yourself
+([docs/distribution.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/distribution.md#python-package-and-pipx)) and install it with
+`pipx install "selecta_photo-<version>-py3-none-any.whl[raw]"`.
 
-Documentazione di progetto: `docs/`. Soglie dell'analisi locale (nitidezza, mosso, esposizione, duplicati) in `config.toml`: `docs/soglie-analisi-locale.md`.
+On an **Intel Mac** the `[raw]` extra installs rawpy 0.25.1, which has no wheels for Python 3.14:
+use Python 3.12 or 3.13 there.
 
-## Sviluppo
+## Docker
 
-Requisiti: Python 3.12 o successivo, Node.js 24 (la versione usata in CI) e npm.
+```bash
+docker build -t selecta .
+mkdir -p "$HOME/.selecta-docker" "$HOME/Photos/shoot/Selecta_selezione"
+docker run --rm --user "$(id -u):$(id -g)" \
+  -p 127.0.0.1:8000:8000 \
+  -v "$HOME/.selecta-docker:/data" \
+  -v "$HOME/Photos/shoot:/photos:ro" \
+  -v "$HOME/Photos/shoot/Selecta_selezione:/photos/Selecta_selezione" \
+  selecta
+```
 
-**Backend** (dalla radice del repository):
+Then open <http://127.0.0.1:8000> and choose the `/photos` folder in the app.
+
+- **Always publish the port as `127.0.0.1:8000:8000`.** With `-p 8000:8000` Docker opens the port
+  on every network interface, often bypassing the firewall, and anyone on your network could
+  browse your photos and use your API key. Selecta has no login: it is meant for one local user.
+- **Photos read-only** (`:ro`); only the `Selecta_selezione` subfolder is mounted writable. Create
+  it first (`mkdir -p`). With read-only photos, XMP files next to the originals cannot be written.
+- The container runs as a **non-root user** (uid 10001); with `--user "$(id -u):$(id -g)"` it
+  writes as your own user. With rootless podman add `--userns=keep-id`.
+- **SELinux** (Fedora, RHEL…): add `--security-opt label=disable`. **Never use `:Z` on the photo
+  folder**: it would relabel every one of your photos on the host.
+- Automatic quitting is off in the container (stop it with `docker stop` or the Quit button);
+  `-e SELECTA_AUTO_QUIT=1` turns it on.
+
+Details: [docs/distribution.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/distribution.md#docker).
+
+## AI providers and API keys
+
+Open **Settings** in Selecta, paste your key and press the test button. Selecta guesses the
+provider from the key; if it cannot, choose it from the menu.
+
+| Provider | Where to get a key | Notes |
+| --- | --- | --- |
+| Anthropic | <https://platform.claude.com/> | Sent as `Authorization: Bearer`. Optional **Workspace ID** (`wrkspc_…`), required only for keys scoped to the whole organisation |
+| OpenAI | <https://platform.openai.com/> | Sent as `Authorization: Bearer` |
+| Google Gemini | <https://aistudio.google.com/> | Sent in the `x-goog-api-key` header |
+| Ollama | <https://ollama.com/> | Local, no key; use a model with vision. Default address `http://127.0.0.1:11434` |
+
+Default models: Claude Haiku 5.5, GPT-6 Luna and Gemini 2.5 Flash-Lite. Models, prices and
+announced shutdowns: [docs/providers-and-keys.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/providers-and-keys.md).
+
+**Indicative costs.** Measured on test sessions with the default models (Claude Haiku 5.5, GPT-6
+Luna): roughly **10–15 US cents per 1,000 photos**; with Claude Sonnet 5.5 about **2 dollars per
+1,000**. Ollama costs nothing. Selecta shows an estimate before every evaluation and the real
+spend afterwards. Costs depend on the model, the profile, how many photos are obvious rejects and
+the provider's current prices ([docs/ai-evaluation.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/ai-evaluation.md#tokens-and-costs)).
+
+### Data folder and log
+
+| System | Data folder |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\selecta` |
+| macOS | `~/Library/Application Support/selecta` |
+| Linux | `~/.local/share/selecta` |
+
+It holds `config.toml` (settings and API key, readable only by your user), the database
+`selecta.db`, the preview cache and `logs/selecta.log`. The log contains no API keys and no photo
+paths. Use `--data-dir` or `SELECTA_DATA_DIR` to choose another folder. The thresholds of the local
+analysis can be tuned in `config.toml`
+([docs/local-analysis-thresholds.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/local-analysis-thresholds.md)).
+
+### Network problems
+
+If the key test fails with a network, certificate or proxy error, run:
+
+```bash
+selecta --check-connection
+```
+
+It reports where the trusted certificates come from and whether each provider can be reached over
+HTTPS, without sending any key. The result is also written to `selecta.log` (useful on Windows,
+where the executable has no console).
+[Details](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/distribution.md#https-connection-to-the-providers-certificates-and-proxies).
+
+## Known limitations
+
+- **macOS Intel:** RAW files are read with an older LibRaw (rawpy 0.25.1, LibRaw 0.21), the last
+  rawpy release with Intel Mac wheels. Some recent cameras may not be readable; JPEGs work
+  normally. The Intel executable bundles Python 3.13 (the others Python 3.14).
+- **Unsigned executables:** Windows and macOS show a warning on first start (see above). Apple
+  notarisation is postponed.
+- **Linux executable:** requires glibc 2.35 or later; older distributions can use pipx or Docker.
+- **No authentication:** Selecta is for one user on their own computer. Exposing it on a network
+  is not supported.
+
+## Documentation
+
+| Topic | Document |
+| --- | --- |
+| Privacy | [docs/privacy.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/privacy.md) |
+| Providers, keys, models and prices | [docs/providers-and-keys.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/providers-and-keys.md) |
+| Installation, packaging, Docker, executables | [docs/distribution.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/distribution.md) |
+| Local analysis thresholds | [docs/local-analysis-thresholds.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/local-analysis-thresholds.md) |
+| Scene grouping | [docs/scene-grouping.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/scene-grouping.md) |
+| AI evaluation | [docs/ai-evaluation.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/ai-evaluation.md) |
+| Genre profiles, rigor levels, cost estimate | [docs/rigor-and-profiles.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/rigor-and-profiles.md) |
+| Export | [docs/export.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/export.md) |
+| XMP files and taste learning | [docs/xmp-and-learning.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/xmp-and-learning.md) |
+| RAW files | [docs/raw.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/raw.md) |
+
+Royalty-free sample photos (CC0) are in `samples/photos/` (sources in
+[samples/FONTI.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/samples/FONTI.md)).
+
+## Development
+
+Requirements: Python 3.12 or later, Node.js 24 (the version used in CI) and npm.
+
+**Backend** (from the repository root):
 
 ```bash
 python -m venv .venv
-.venv/bin/python -m pip install -e ".[dev]"   # Windows: .venv\Scripts\python -m pip install -e ".[dev]"
+.venv/bin/python -m pip install --require-hashes -r requirements/dev.txt   # Windows: .venv\Scripts\python ...
+.venv/bin/python -m pip install --no-deps -e .
 .venv/bin/ruff check .                         # lint
-.venv/bin/ruff format --check .                # formato
-.venv/bin/pytest                               # test
+.venv/bin/ruff format --check .                # formatting
+.venv/bin/pytest                               # tests (no network)
+.venv/bin/selecta --no-browser                 # or: .venv/bin/python -m selecta
 ```
 
-**Supporto RAW (facoltativo):** `.venv/bin/python -m pip install -e ".[dev,raw]"` installa anche `rawpy` (LibRaw) per leggere CR2, CR3, NEF, NRW, ARW, SRF, SR2, RAF, ORF, RW2, PEF e DNG. Senza, i RAW risultano non supportati e i JPEG funzionano come sempre. Dettagli in `docs/raw.md`.
+`requirements/dev.txt` pins every dependency with hashes and includes RAW support; alternatively
+`pip install -e ".[dev,raw]"` uses the minimum versions from `pyproject.toml`. How the locks are
+updated: [docs/distribution.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/distribution.md#dependency-lock-files).
 
-**Avvio del server** (solo su `127.0.0.1`, porta 8000 o quella in `config.toml`; se è occupata ne sceglie una libera):
-
-```bash
-.venv/bin/selecta --no-browser  # oppure: .venv/bin/python -m selecta; poi http://127.0.0.1:8000
-```
-
-Dipendenze bloccate con hash in `requirements/` (CI, Docker ed eseguibili): `python -m pip install --require-hashes -r requirements/dev.txt && python -m pip install --no-deps -e .`. Come si aggiornano: `docs/distribuzione.md`. Contribuire: `CONTRIBUTING.md`; segnalare vulnerabilità: `SECURITY.md`.
-
-`config.toml` e il database `selecta.db` vengono creati al primo avvio nella cartella dati dell'utente (con permessi ristretti, fuori dal repository). Per usare un'altra cartella: variabile `SELECTA_DATA_DIR`.
-
-**Frontend** (cartella `frontend/`):
+**Frontend** (`frontend/` folder):
 
 ```bash
 cd frontend
-npm ci          # installa le dipendenze dal lock file
+npm ci          # install the dependencies from the lock file
 npm run lint    # oxlint
-npm run build   # controllo dei tipi (tsc) e build di produzione (vite)
-npm run dev     # sviluppo, con ricaricamento automatico
+npm test        # unit tests
+npm run build   # type check (tsc) and production build (vite)
+npm run dev     # development server with live reload
 ```
 
-La CI (`.github/workflows/ci.yml`) esegue gli stessi controlli a ogni push e pull request, più la scansione dei segreti con gitleaks.
+CI (`.github/workflows/ci.yml`) runs the same checks on every push and pull request, plus a secret
+scan with gitleaks.
 
-**Licenza:** MIT (`LICENSE`).
+## Licences
+
+- Selecta is released under the **MIT** licence ([LICENSE](https://github.com/LeoFrizzy28/selecta-photo/blob/main/LICENSE)).
+- The executables and the Docker image include **LibRaw**, distributed under the **LGPL 2.1**. The
+  exact LibRaw source code used for each build is attached to every
+  [Release](https://github.com/LeoFrizzy28/selecta-photo/releases)
+  (`libraw-<version>-source-<commit>.tar.gz`); LibRaw is a separate, replaceable file in the
+  executable folder.
+- Every executable archive contains **`THIRD_PARTY_LICENSES.txt`** with the licences of all the
+  bundled components (Python, OpenCV, numpy, Pillow, OpenSSL and more).
+
+## Contributing and security
+
+- Contributions are welcome: see [CONTRIBUTING.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/CONTRIBUTING.md) and the
+  [Code of Conduct](https://github.com/LeoFrizzy28/selecta-photo/blob/main/CODE_OF_CONDUCT.md).
+- **Do not report vulnerabilities in public issues.** Use GitHub's private reporting: see
+  [SECURITY.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/SECURITY.md).

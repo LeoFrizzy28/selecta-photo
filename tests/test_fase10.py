@@ -163,7 +163,7 @@ def test_xmp_contenuto_minimo_valido_e_mappatura_unica():
         assert valori["CreatorTool"] == "Selecta", chiave
         assert valori["Rating"] == str(mark.rating) and valori["Label"] == mark.label
         assert xmp.is_selecta_xmp(data)
-    # mappatura proposta (docs/xmp-e-apprendimento.md)
+    # mappatura proposta (docs/xmp-and-learning.md)
     assert xmp.XMP_MARKS["ai_pick_kept"] == (5, "Green")
     assert xmp.XMP_MARKS["kept"] == (4, "Green")
     assert xmp.XMP_MARKS["rejected"] == (1, "Red")

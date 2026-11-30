@@ -8,7 +8,7 @@
 # Windows e macOS: senza finestra console («windowed»): si avvia con un doppio clic, il browser
 # si apre da solo e gli errori vanno in <cartella dati>/logs/selecta.log (backend/selecta/cli.py).
 # Modalità «onedir» (cartella): un solo processo, avvio rapido, nessuna estrazione temporanea a
-# ogni avvio. Il processo figlio dei RAW si chiude con il server (docs/distribuzione.md).
+# ogni avvio. Il processo figlio dei RAW si chiude con il server (docs/distribution.md).
 # PyInstaller non fa cross-compilazione: ogni sistema si costruisce sul proprio runner.
 
 import importlib.metadata

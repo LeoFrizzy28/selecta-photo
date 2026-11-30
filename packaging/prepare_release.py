@@ -12,7 +12,7 @@ esserci, direttamente, i quattro archivi `selecta-<versione>-<sistema>.zip|.tar.
 3. scarica i sorgenti di LibRaw (SHA-256 verificati), salvo `--no-fetch`;
 4. scrive SHA256SUMS (archivi e sorgenti) e note.md (note di rilascio);
 5. stampa l'elenco dei file da pubblicare, uno per riga (per `gh release create`).
-Si prova senza rilasciare sugli artefatti di un run qualsiasi (vedi docs/distribuzione.md).
+Si prova senza rilasciare sugli artefatti di un run qualsiasi (vedi docs/distribution.md).
 """
 
 from __future__ import annotations

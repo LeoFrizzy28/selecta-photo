@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = ROOT / "samples" / "photos"
 
-# Tolleranze dichiarate (docs/distribuzione.md, «OpenCV su macOS arm64»).
+# Tolleranze dichiarate (docs/distribution.md, «OpenCV su macOS arm64»).
 TOLERANCES = {
     "sharpness": ("relative", 0.02),  # varianza del Laplaciano: 2%
     "motion_ratio": ("absolute", 0.02),  # rapporto 0-1

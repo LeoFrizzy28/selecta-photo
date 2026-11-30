@@ -94,14 +94,14 @@ def test_anthropic_versione_rifiutata_riprova_con_2023_06_01():
 
 
 def test_prefissi_documentati():
-    doc = RADICE / "docs" / "provider-e-chiavi.md"
+    doc = RADICE / "docs" / "providers-and-keys.md"
     assert doc.is_file()
     testo = doc.read_text("utf-8")
     for prefisso in ("sk-ant-", "AIza", "sk-"):
         assert f"`{prefisso}`" in testo
     # Il codice rimanda a un documento che esiste davvero.
     init = (RADICE / "backend" / "selecta" / "providers" / "__init__.py").read_text("utf-8")
-    assert "docs/provider-e-chiavi.md" in init
+    assert "docs/providers-and-keys.md" in init
     assert "report della Fase 6" not in init
 
 

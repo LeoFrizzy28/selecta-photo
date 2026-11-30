@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: ${{ matrix.python }}
-      # Lock con hash (Fase 12), supporto RAW incluso: i test dei RAW girano con LibRaw vero.
+      # Lock con hash, supporto RAW incluso: i test dei RAW girano con LibRaw vero.
       - name: Dipendenze dal lock e pacchetto
         run: |
           python -m pip install --require-hashes -r requirements/dev.txt
@@ -51,7 +51,7 @@ jobs:
           "$RUNNER_TEMP/audit/bin/python" scripts/audit_lock.py requirements/runtime.txt requirements/dev.txt requirements/build.txt requirements/audit.txt
 
   sistemi:
-    name: Fase 12 su ${{ matrix.os }}
+    name: Platform tests on ${{ matrix.os }}
     # Comando, controllo Origin, Job Object (Windows) e thread di guardia (macOS) sui sistemi
     # veri: in locale si prova solo Linux. Anche avvio senza argomenti, istanza unica (flock /
     # msvcrt.locking), chiusura automatica e Quit (test_fase12_avvio.py).
@@ -71,7 +71,7 @@ jobs:
         run: |
           python -m pip install --require-hashes -r requirements/dev.txt
           python -m pip install --no-deps -e .
-      - name: Test della Fase 12
+      - name: Platform tests (start-up, Origin, Job Object, guard thread)
         run: pytest -rs tests/test_fase12.py tests/test_fase12_avvio.py
 
   python313:

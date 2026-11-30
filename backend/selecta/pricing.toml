@@ -1,7 +1,7 @@
 # Tabella prezzi di Selecta (Fase 9).
 #
 # Prezzi in dollari per milione di token, presi dai listini ufficiali dei fornitori
-# (prezzi al 13/11/2026; verifica sulle pagine ufficiali: docs/provider-e-chiavi.md).
+# (prezzi al 13/11/2026; verifica sulle pagine ufficiali: docs/providers-and-keys.md).
 # Per aggiornarli senza toccare il programma copia questo file in pricing.toml nella cartella
 # dati dell'utente (accanto a config.toml) e cambia lì i valori: le voci di quel file
 # sostituiscono queste, modello per modello. Un file non valido viene ignorato con un avviso.
@@ -11,7 +11,7 @@
 # - request_tokens: token in input fissi per richiesta oltre al testo del prompt (ruoli,
 #   involucro del messaggio); il testo del prompt si stima dalla sua lunghezza;
 # - output_tokens_per_photo e output_tokens_per_request: token della risposta JSON.
-# Valori e origine: docs/rigore-e-profili.md, sezione «Stima dei costi».
+# Valori e origine: docs/rigor-and-profiles.md, sezione «Stima dei costi».
 
 prices_as_of = "2026-11-13"
 

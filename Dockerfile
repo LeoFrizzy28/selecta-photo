@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Immagine di Selecta (Fase 12), in tre fasi: frontend, dipendenze Python, immagine finale.
+# Immagine di Selecta, in tre stadi: frontend, dipendenze Python, immagine finale.
 #
 #   docker build -t selecta .
 #   mkdir -p "$HOME/.selecta-docker" "$HOME/Foto/uscita/Selecta_selezione"
@@ -12,7 +12,7 @@
 #
 # Poi http://127.0.0.1:8000 e, nell'app, la cartella /photos. Il server ascolta su 0.0.0.0 SOLO
 # dentro il container; la porta va pubblicata sempre come 127.0.0.1:PORTA: con «-p 8000:8000»
-# chiunque sulla rete locale raggiungerebbe l'app (docs/distribuzione.md, «Docker»).
+# chiunque sulla rete locale raggiungerebbe l'app (docs/distribution.md, «Docker»).
 # Immagini di base fissate per digest (indice multi-architettura); aggiornarle con cura.
 # Python 3.14.10, la stessa patch degli eseguibili (packaging/targets.py).
 
@@ -38,7 +38,7 @@ RUN /opt/venv/bin/pip install --no-deps /src \
 FROM docker.io/library/python:3.14.10-slim-bookworm@sha256:e60ad028afdcdd14772a3d46decf0eaf616720f9102aeb4397a2045ff6718c3d
 LABEL org.opencontainers.image.title="Selecta" \
       org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.source="https://github.com/LeoFrizzy28/Selecta-V0.1"
+      org.opencontainers.image.source="https://github.com/LeoFrizzy28/selecta-photo"
 COPY --from=python /opt/venv /opt/venv
 # Utente senza privilegi. Con --user "$(id -u):$(id -g)" (consigliato) il container scrive come
 # l'utente del computer: cartella dati e Selecta_selezione vanno montate da cartelle sue.
@@ -54,7 +54,7 @@ VOLUME ["/data"]
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
     CMD python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/api/health' % os.environ['SELECTA_PORT'], timeout=4)"
-# Chiusura automatica (Fase 12) spenta: il browser non è nel container. -e SELECTA_AUTO_QUIT=1
+# Chiusura automatica spenta: il browser non è nel container. -e SELECTA_AUTO_QUIT=1
 # la attiva (il container si ferma quando l'ultima pagina si chiude).
 # Dentro il container serve 0.0.0.0 (la rete del container è isolata); il comando `selecta`
 # non ha questa possibilità. Se cambi SELECTA_PORT pubblica la stessa porta (-p 127.0.0.1:N:N):

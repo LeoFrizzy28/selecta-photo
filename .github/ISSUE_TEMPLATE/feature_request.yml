@@ -1,30 +1,30 @@
-name: Proposta di funzione
-description: Un'idea per migliorare Selecta.
+name: Feature request
+description: An idea to improve Selecta.
 labels: ["enhancement"]
 body:
   - type: textarea
     id: problema
     attributes:
-      label: Problema
-      description: Quale difficoltà incontri oggi nella selezione delle foto?
+      label: Problem
+      description: What difficulty do you have today when culling photos?
     validations:
       required: true
   - type: textarea
     id: proposta
     attributes:
-      label: Proposta
-      description: Come dovrebbe funzionare?
+      label: Proposal
+      description: How should it work?
     validations:
       required: true
   - type: textarea
     id: alternative
     attributes:
-      label: Alternative considerate
+      label: Alternatives considered
   - type: checkboxes
     id: principi
     attributes:
-      label: Principi del progetto
-      description: Selecta resta locale e rispettosa della privacy.
+      label: Project principles
+      description: Selecta stays local and respects privacy.
       options:
-        - label: La proposta non richiede di inviare gli originali, aggiungere telemetria o esporre il server in rete.
+        - label: The proposal does not require sending the originals, adding telemetry or exposing the server on the network.
           required: true

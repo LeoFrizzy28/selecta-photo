@@ -665,21 +665,21 @@ def test_nessuna_data_di_ritiro_del_runner_intel():
     """Nessuna fonte ufficiale conferma una data: si scrive di controllare runner-images."""
     file = [
         ROOT / ".github" / "workflows" / "release.yml",
-        ROOT / "docs" / "distribuzione.md",
+        ROOT / "docs" / "distribution.md",
         ROOT / "docs" / "raw.md",
         *(ROOT / "packaging").glob("*.py"),
     ]
     for p in file:
         testo = p.read_text("utf-8")
         assert not re.search(r"agosto 2027|august 2027|fall 2027", testo, re.I), p.name
-    assert "runner-images" in (ROOT / "docs" / "distribuzione.md").read_text("utf-8")
+    assert "runner-images" in (ROOT / "docs" / "distribution.md").read_text("utf-8")
 
 
 def test_macos_13_non_piu_dichiarato():
     for p in (
         ROOT / "packaging" / "release_notes.py",
         ROOT / "packaging" / "targets.py",
-        ROOT / "docs" / "distribuzione.md",
+        ROOT / "docs" / "distribution.md",
     ):
         assert not re.search(r"macOS 13\+|macOS 13 or later|macOS 13 o", p.read_text("utf-8")), p
 

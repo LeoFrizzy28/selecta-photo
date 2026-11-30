@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Vulnerabilità di sicurezza
-    url: https://github.com/LeoFrizzy28/Selecta-V0.1/security/advisories/new
-    about: Segnala in privato (non aprire una issue pubblica). Vedi SECURITY.md.
+  - name: Security vulnerability
+    url: https://github.com/LeoFrizzy28/selecta-photo/security/advisories/new
+    about: Report it privately (do not open a public issue). See SECURITY.md.

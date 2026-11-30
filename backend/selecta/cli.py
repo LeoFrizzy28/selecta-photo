@@ -6,7 +6,7 @@ l'ultima pagina si chiude. Opzioni facoltative: --port, --data-dir, --no-browser
 SELECTA_NO_BROWSER=1 equivale a --no-browser (test, CI).
 Non esiste un'opzione per ascoltare su altre interfacce: il server è solo locale (vedi
 `server.HOST`). L'immagine Docker, che deve ascoltare dentro il container, avvia uvicorn
-direttamente (docs/distribuzione.md).
+direttamente (docs/distribution.md).
 """
 
 from __future__ import annotations

@@ -330,8 +330,8 @@ def test_i2_forma_non_riconosciuta_non_si_riscrive():
     assert cfg.metrics.blur_threshold == 70.0
 
 
-def test_i2_soglie_documentate_in_italiano():
-    doc = (Path(__file__).parents[1] / "docs" / "soglie-analisi-locale.md").read_text("utf-8")
+def test_i2_soglie_documentate():
+    doc = (Path(__file__).parents[1] / "docs" / "local-analysis-thresholds.md").read_text("utf-8")
     for f in cfgmod.fields(MetricsConfig):
         assert f"`{f.name}`" in doc, f.name
     assert "config.toml" in doc

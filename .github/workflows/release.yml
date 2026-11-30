@@ -1,17 +1,17 @@
 name: Eseguibili e Release
 
 # Eseguibili PyInstaller per Windows, macOS (arm64 e Intel) e Linux, pacchetto Python e
-# pubblicazione (Fase 12). PyInstaller non fa cross-compilazione: ogni sistema si costruisce sul
+# pubblicazione. PyInstaller non fa cross-compilazione: ogni sistema si costruisce sul
 # proprio runner.
 # - tag v<X.Y.Z>: build, test di fumo di OGNI eseguibile e, solo se passano tutti, GitHub Release
 #   con archivi, sorgenti di LibRaw e SHA256SUMS; pacchetto su **PyPI**;
 # - tag di prova v<X.Y.Z>-rcN (o aN, bN): stessa cosa, ma la Release è marcata «pre-release» e il
 #   pacchetto va su **TestPyPI**. Un tag rc non può arrivare su PyPI: condizione del job, controllo
-#   della versione dentro il job e ambiente GitHub separato (docs/distribuzione.md);
+#   della versione dentro il job e ambiente GitHub separato (docs/distribution.md);
 # - a mano (workflow_dispatch: Actions → «Eseguibili e Release» → Run workflow) o quando cambiano
 #   i file del packaging: solo build, test di fumo e archivi come artefatti del run. MAI Release,
 #   TestPyPI o PyPI, anche se il run manuale parte da un tag: le prove non consumano tag rc.
-# Repository privato: i minuti macOS contano 10 volte, per questo non gira a ogni push.
+# Gli eseguibili si costruiscono solo su tag, a mano o quando cambia il packaging, non a ogni push.
 on:
   push:
     tags: ["v*"]
@@ -91,7 +91,7 @@ jobs:
             runner: macos-15-intel
             python: "3.13.17"
           # Runner più vecchio disponibile: glibc 2.35 (Ubuntu 22.04). Deprecato dal 17/09/2026,
-          # non più supportato dal 17/04/2027: poi build in container (docs/distribuzione.md).
+          # non più supportato dal 17/04/2027: poi build in container (docs/distribution.md).
           - target: linux-x64
             runner: ubuntu-22.04
             python: "3.14.10"

@@ -25,7 +25,7 @@ __all__ = [
     "validate_ollama_url",
 ]
 
-# Prefissi indicativi, verificati il 18/11/2026 (esito in docs/provider-e-chiavi.md). Ordine:
+# Prefissi indicativi, verificati il 18/11/2026 (esito in docs/providers-and-keys.md). Ordine:
 # `sk-ant-` va controllato prima di `sk-`. Se nessuno corrisponde l'interfaccia mostra il menu.
 KEY_PREFIXES = (("sk-ant-", "anthropic"), ("AIza", "gemini"), ("sk-", "openai"))
 

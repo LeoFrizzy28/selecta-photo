@@ -95,7 +95,7 @@ class AnthropicProvider(CloudProvider):
     `anthropic-workspace-id: <ID>` (campo facoltativo «Workspace ID» delle impostazioni).
     Versione: `anthropic-version: 2026-10-21`; la pagina del versioning elenca anche
     `2023-06-01`: se la versione nuova venisse rifiutata si riprova una volta con quella.
-    Vedi docs/provider-e-chiavi.md.
+    Vedi docs/providers-and-keys.md.
     """
 
     name = "anthropic"

@@ -1,19 +1,19 @@
-# Contribuire a Selecta
+# Contributing to Selecta
 
-Grazie dell'interesse. Selecta è un'app locale per selezionare foto con l'AI: privacy, originali
-mai toccati e nessuna telemetria sono regole, non preferenze. Prima di contribuire leggi
-la documentazione in [`docs/`](docs/).
+Thank you for your interest. Selecta is a local app for culling photos with AI: privacy, untouched
+originals and no telemetry are rules, not preferences. Before contributing, read the
+documentation in [`docs/`](docs/).
 
-## Come proporre una modifica
+## How to propose a change
 
-1. Per un bug o un'idea apri prima una **issue** con il modello adatto. Per una **vulnerabilità**
-   non aprire una issue pubblica: segui [`SECURITY.md`](SECURITY.md).
-2. Lavora su un ramo tuo, con commit piccoli e messaggi chiari.
-3. Apri una pull request verso `main` compilando il modello. La CI deve essere verde.
+1. For a bug or an idea, open an **issue** first with the matching template. For a
+   **vulnerability** do not open a public issue: follow [`SECURITY.md`](SECURITY.md).
+2. Work on your own branch, with small commits and clear messages.
+3. Open a pull request against `main` and fill in the template. CI must be green.
 
-## Ambiente di sviluppo
+## Development environment
 
-Requisiti: Python 3.12+, Node.js 24, npm.
+Requirements: Python 3.12+, Node.js 24, npm.
 
 ```bash
 python -m venv .venv
@@ -23,27 +23,27 @@ python -m venv .venv
 cd frontend && npm ci && npm run lint && npm test && npm run build
 ```
 
-Avvio: `.venv/bin/selecta` (solo su `127.0.0.1`). Build di pacchetto, Docker ed eseguibili:
-[`docs/distribuzione.md`](docs/distribuzione.md).
+Start: `.venv/bin/selecta` (only on `127.0.0.1`). Package, Docker and executable builds:
+[`docs/distribution.md`](docs/distribution.md).
 
-## Regole che la revisione controlla
+## Rules checked in review
 
-- Il server ascolta **solo su `127.0.0.1`**: niente opzioni per altre interfacce.
-- La **chiave API** sta solo in `config.toml`: mai in log, risposte API, messaggi di errore,
-  test, fixture o commit. Nei test usa chiavi finte e provider simulati.
-- **Test senza rete**: nessuna richiesta reale ai provider.
-- **Originali mai modificati né inviati**: all'AI vanno solo anteprime ridotte (circa 1024 px).
-  Nella cartella dell'utente si scrive solo in `Selecta_selezione` e negli XMP.
-- **Nessuna telemetria**.
-- Testi dell'interfaccia in **inglese**, in un unico file di costanti (`frontend/src/texts.ts`);
-  documentazione e commenti in **italiano**.
-- **Dipendenze**: aggiungine una solo se serve e spiega il perché nella PR. I lock si
-  aggiornano con `python scripts/aggiorna_lock.py`, poi `scripts/audit_lock.py`.
-- Ogni endpoint che legge o scrive il filesystem usa `security.require_same_origin`.
-- Foto di prova: solo CC0 o pubblico dominio verificati, niente persone riconoscibili, una riga
-  in `samples/FONTI.md`. Mai foto personali.
+- The server listens **only on `127.0.0.1`**: no options for other interfaces.
+- The **API key** lives only in `config.toml`: never in logs, API responses, error messages,
+  tests, fixtures or commits. In tests use fake keys and simulated providers.
+- **Tests without network**: no real requests to the providers.
+- **Originals never modified or sent**: only reduced previews (about 1024 px) go to the AI. In the
+  user's folder Selecta writes only to `Selecta_selezione` and to XMP files.
+- **No telemetry**.
+- Interface texts in **English**, in a single constants file (`frontend/src/texts.ts`).
+  User-facing documentation (README, `docs/`, community files) in **English**.
+- **Dependencies**: add one only if needed and explain why in the PR. The locks are updated with
+  `python scripts/aggiorna_lock.py`, then `scripts/audit_lock.py`.
+- Every endpoint that reads or writes the file system uses `security.require_same_origin`.
+- Sample photos: only verified CC0 or public domain, no recognisable people, one line in
+  `samples/FONTI.md`. Never personal photos.
 
-## Licenza
+## Licence
 
-Contribuendo accetti che il tuo contributo sia distribuito con la licenza MIT del progetto
-([`LICENSE`](LICENSE)). Le interazioni seguono il [codice di condotta](CODE_OF_CONDUCT.md).
+By contributing you agree that your contribution is distributed under the project's MIT licence
+([`LICENSE`](LICENSE)). Interactions follow the [Code of Conduct](CODE_OF_CONDUCT.md).

@@ -1,119 +1,263 @@
-# File RAW (Fase 11)
+# RAW files
 
-Selecta gestisce i RAW **senza svilupparli a piena risoluzione**: per vedere, analizzare e valutare una foto basta un'anteprima di circa 1024 px, che quasi tutte le fotocamere mettono già dentro il RAW. Codice: `backend/selecta/raw.py` (processo del server) e `backend/selecta/raw_child.py` (processo figlio).
+Selecta handles RAW files **without developing them at full resolution**: to view, analyse and
+evaluate a photo a preview of about 1024 px is enough, and almost every camera already stores one
+inside the RAW. Code: `backend/selecta/raw.py` (server process) and
+`backend/selecta/raw_child.py` (child process).
 
-## Formati
+## Formats
 
-CR2, CR3 (Canon), NEF, NRW (Nikon), ARW, SRF, SR2 (Sony), RAF (Fujifilm), ORF (Olympus/OM System), RW2 (Panasonic), PEF (Pentax), DNG (Adobe, Leica, DJI, smartphone…). L'estensione si confronta senza distinzione tra maiuscole e minuscole (`foto.CR2`, `foto.cr2`, `foto.Cr2`). La scansione continua a ignorare `Selecta_selezione`, i file nascosti, i collegamenti simbolici e tutto ciò che non è un file regolare (FIFO, dispositivi).
+CR2, CR3 (Canon), NEF, NRW (Nikon), ARW, SRF, SR2 (Sony), RAF (Fujifilm), ORF (Olympus/OM
+System), RW2 (Panasonic), PEF (Pentax), DNG (Adobe, Leica, DJI, smartphones…). The extension is
+compared case-insensitively (`photo.CR2`, `photo.cr2`, `photo.Cr2`). The scan still ignores
+`Selecta_selezione`, hidden files, symbolic links and anything that is not a regular file (FIFOs,
+devices).
 
-## Dipendenza facoltativa: rawpy
+## Optional dependency: rawpy
 
 ```bash
-pip install -e ".[raw]"        # oppure, da sviluppatore: pip install -e ".[dev,raw]"
+pip install "selecta-photo[raw]"     # from a source checkout: pip install -e ".[raw]" (or ".[dev,raw]")
 ```
 
-**Perché rawpy.** È l'interfaccia Python di [LibRaw](https://www.libraw.org/), la libreria libera usata da molti programmi di sviluppo per leggere i RAW di quasi tutte le fotocamere. Un estrattore scritto da noi funzionerebbe solo per i formati basati su TIFF (CR2, NEF, ARW, DNG, PEF…) e non per CR3 (contenitore ISO/MP4) o RAF, e andrebbe seguito per ogni nuova fotocamera. Le wheel di rawpy includono LibRaw già compilata: nessun compilatore da installare.
+The standalone executables and the Docker image already include RAW support.
 
-**Versioni di Python** (rawpy 0.28.0, LibRaw 0.22, verificato il 25/11/2026 con `pip download --only-binary=:all:`): wheel disponibili per **3.12, 3.13 e 3.14** su Linux x86_64 (manylinux 2.28), Windows x86_64 e macOS arm64. In locale l'installazione e tutti i test sono stati provati su Python 3.14; la CI installa l'extra su Python 3.12 e fa girare i test dei RAW con LibRaw vero.
+**Why rawpy.** It is the Python interface to [LibRaw](https://www.libraw.org/), the free library
+used by many raw developers to read the RAW files of almost every camera. A home-made extractor
+would only work for TIFF-based formats (CR2, NEF, ARW, DNG, PEF…), not for CR3 (an ISO/MP4
+container) or RAF, and would need updating for every new camera. rawpy wheels include a compiled
+LibRaw: no compiler is needed.
 
-**macOS Intel (Fase 12, decisione dell'utente):** dalla 0.26 (gennaio 2026) rawpy non pubblica più wheel per macOS x86_64. Su quel solo sistema il lock e `pyproject.toml` usano **rawpy 0.25.1 (LibRaw 0.21.4)**, con un marker di piattaforma; altrove resta la 0.28.0 (LibRaw 0.22.2). Con LibRaw 0.21 alcune fotocamere uscite dopo la LibRaw 0.21 possono non essere lette (il file risulta «RAW unreadable»; i JPEG funzionano). I test dei RAW (66) passano anche con rawpy 0.25.1 (Linux, Python 3.12, 28/11/2026). Sul Mac Intel l'eseguibile usa Python 3.13.17, perché rawpy 0.25.1 non ha wheel per Python 3.14. Da rivalutare: il runner Intel di GitHub potrebbe essere ritirato; controllare la pagina ufficiale di runner-images prima di ogni release (`docs/distribuzione.md`).
+**Python versions** (rawpy 0.28.0, LibRaw 0.22): wheels are available for **3.12, 3.13 and 3.14**
+on Linux x86_64 (manylinux 2.28), Windows x86_64 and macOS arm64. CI installs the extra and runs
+the RAW tests with the real LibRaw.
 
-**Senza rawpy** i RAW si elencano lo stesso ma risultano tra i file saltati con il motivo «RAW files need the optional RAW support. Install it with: pip install "selecta[raw]"…» (testo in `frontend/src/texts.ts`, codice `raw_unsupported`). I JPEG funzionano come prima, anche quelli che hanno un RAW con lo stesso nome (senza rawpy non si formano coppie). Dopo aver installato rawpy basta importare di nuovo la cartella: il JPEG importato da solo diventa il compagno del suo RAW (una foto per coppia).
+**macOS Intel:** since 0.26 (January 2026) rawpy no longer publishes wheels for macOS x86_64. On
+that system only, the lock file and `pyproject.toml` use **rawpy 0.25.1 (LibRaw 0.21.4)**, through
+a platform marker; everywhere else it is 0.28.0 (LibRaw 0.22.2). With LibRaw 0.21 some cameras
+released after LibRaw 0.21 may not be readable (the file is reported as "RAW unreadable"; JPEGs
+work). The RAW tests also pass with rawpy 0.25.1. rawpy 0.25.1 has no wheels for Python 3.14, so
+the Intel Mac executable uses Python 3.13, and a pip/pipx install with `[raw]` on an Intel Mac
+needs Python 3.12 or 3.13. The Intel macOS runner on GitHub may be retired: check the official
+runner-images page before each release ([distribution.md](distribution.md)).
 
-**Import pigro.** Il server non importa mai rawpy: controlla solo che sia installato (`importlib.util.find_spec`). rawpy si importa nel processo figlio. Con «spawn» il figlio importa il pacchetto `selecta` e `selecta.raw_child` (libreria standard e Pillow); se il processo principale è uno script (test, `scripts/misura_raw.py`) il figlio reimporta anche quello, quindi carica anche i moduli dello script (per esempio `selecta.config`, `selecta.imaging`, `selecta.raw`). Avviato con `python -m selecta` il figlio non carica il server né i provider.
+**Without rawpy** RAW files are still listed but appear among the skipped files with a message
+saying that the optional RAW support is needed (code `raw_unsupported`; install it as shown
+above). JPEGs work as before, including those that have a RAW with the same name (without rawpy no
+pairs are formed). After installing rawpy just import the folder again: the JPEG imported on its
+own becomes the companion of its RAW (one photo per pair).
 
-## Anteprima
+**Lazy import.** The server never imports rawpy: it only checks that it is installed
+(`importlib.util.find_spec`). rawpy is imported in the child process. With "spawn" the child
+imports the `selecta` package and `selecta.raw_child` (standard library and Pillow); if the main
+process is a script (tests, `scripts/misura_raw.py`) the child re-imports that too, and therefore
+also loads the script's modules (for example `selecta.config`, `selecta.imaging`, `selecta.raw`).
+Started with `python -m selecta`, the child loads neither the server nor the providers.
 
-1. **Anteprima incorporata** (`rawpy.extract_thumb()`), se il suo lato lungo è almeno `[raw] min_preview_px` (800 px). È l'immagine che la fotocamera ha già sviluppato: colori e correzioni dell'obiettivo come il JPEG della fotocamera, e costa pochi centesimi di secondo.
-2. **Ripiego**: se l'anteprima incorporata manca, è troppo piccola o supera `max_preview_mb`, il figlio sviluppa il RAW a **metà risoluzione** (`postprocess(half_size=True)`: un pixel per ogni quadrato 2×2 del sensore, senza interpolazione), la riduce a 1024 px e la codifica in JPEG. Prima di svilupparla (`rawpy.imread` legge solo l'intestazione) controlla che l'immagine a metà risoluzione stia nel limite `max_preview_mb` e che la **memoria stimata di LibRaw** stia in `max_child_mb`: buffer grezzo intero `raw_width × raw_height × 2` byte (anche la parte fuori dall'area utile) più immagine di lavoro `iwidth × iheight × 8` byte. Un DNG che dichiara un sensore enorme con un'area attiva piccola si rifiuta così (`raw_too_large`) prima di allocare. **Mai sviluppo a piena risoluzione**: test `test_criterio_2_*`. Il ripiego non ha le correzioni dell'obiettivo né lo stile della fotocamera (inquadratura e colori possono differire un po' dall'anteprima incorporata).
-3. Se lo sviluppo non riesce ma c'era un'anteprima piccola, si usa quella (meglio di niente).
+## Preview
 
-Il JPEG ottenuto (incorporato o sviluppato) si apre con Pillow **in modalità draft** (decodifica già ridotta di 1/2, 1/4 o 1/8) e diventa l'anteprima in cache come per i JPEG (`imaging.preview_from`). I limiti di Pillow contro le immagini bomba (`Image.MAX_IMAGE_PIXELS`) restano attivi: Selecta non li cambia mai. L'orientamento del RAW (`sizes.flip` di LibRaw) si applica all'anteprima incorporata quando questa non ha un proprio orientamento EXIF.
+1. **Embedded preview** (`rawpy.extract_thumb()`), if its long side is at least
+   `[raw] min_preview_px` (800 px). It is the image the camera already developed: colours and lens
+   corrections like the camera JPEG, and it takes a few hundredths of a second.
+2. **Fallback**: if the embedded preview is missing, too small or larger than `max_preview_mb`,
+   the child develops the RAW at **half resolution** (`postprocess(half_size=True)`: one pixel per
+   2×2 square of the sensor, without interpolation), scales it to 1024 px and encodes it as JPEG.
+   Before developing (`rawpy.imread` reads only the header) it checks that the half-resolution
+   image fits `max_preview_mb` and that **LibRaw's estimated memory** fits `max_child_mb`: the
+   whole raw buffer `raw_width × raw_height × 2` bytes (including the part outside the active
+   area) plus the working image `iwidth × iheight × 8` bytes. A DNG declaring a huge sensor with a
+   small active area is rejected this way (`raw_too_large`) before allocating. **Never full
+   resolution development** (tests `test_criterio_2_*`). The fallback has no lens corrections or
+   camera style (framing and colours may differ slightly from the embedded preview).
+3. If developing fails but there was a small preview, that one is used (better than nothing).
 
-**All'AI va solo l'anteprima in cache** (circa 1024 px), come per i JPEG: il RAW non si invia mai (test `test_nessun_raw_inviato_all_ai`).
+The resulting JPEG (embedded or developed) is opened with Pillow **in draft mode** (decoding
+already reduced by 1/2, 1/4 or 1/8) and becomes the cached preview just like for JPEGs
+(`imaging.preview_from`). Pillow's limits against decompression bombs (`Image.MAX_IMAGE_PIXELS`)
+stay active: Selecta never changes them. The RAW orientation (LibRaw's `sizes.flip`) is applied to
+the embedded preview when it has no EXIF orientation of its own.
 
-## Isolamento: processo figlio
+**Only the cached preview goes to the AI** (about 1024 px), as for JPEGs: the RAW is never sent
+(test `test_nessun_raw_inviato_all_ai`).
 
-LibRaw è codice nativo (C++) che legge file binari complessi: un file danneggiato o costruito apposta potrebbe mandarlo in crash, in un ciclo infinito o fargli allocare molta memoria. Il processo figlio **isola il server da crash e blocchi ma non è una sandbox**: ha gli stessi privilegi del server (stesso utente, può leggere gli stessi file, compreso `config.toml`). Per questo:
+## Isolation: child process
 
-- la lettura avviene in un **processo figlio** avviato con `multiprocessing` in modalità **«spawn»** (processo nuovo, non una copia del server), **un file alla volta** (lock);
-- ogni richiesta ha un tempo massimo (`[raw] timeout_seconds`, 30 s): se il figlio non risponde viene terminato (`kill`); se muore (crash) se ne avvia uno nuovo al file successivo;
-- in entrambi i casi la foto risulta **«Preview unavailable»** (`raw_preview_unavailable`) tra i file saltati, l'importazione continua con gli altri file e il server non risponde mai 500;
-- **limiti propri del figlio**, impostati all'avvio prima di importare rawpy, che valgono anche se il server muore:
-  - Linux: `prctl(PR_SET_PDEATHSIG, SIGKILL)`, il figlio muore con il server (anche se questo viene ucciso con SIGKILL o va in crash); subito dopo controlla che il padre sia ancora quello atteso. **su macOS e Windows non c'è** (Fase 12): su Windows il padre mette il figlio in un **Job Object** con «kill on job close», e il sistema lo termina quando il server muore anche se ucciso (`winjob.py`); su tutti i sistemi un **thread di guardia** del figlio aspetta la fine del padre sul «sentinel» di multiprocessing ed esce. Su macOS il thread di guardia è l'unico meccanismo: se LibRaw tiene il GIL dentro una chiamata nativa il thread aspetta la fine di quella chiamata, e un figlio che intanto consuma CPU si ferma per `RLIMIT_CPU`;
-  - Linux e macOS: `RLIMIT_CPU` per ogni richiesta (tempo CPU già usato + 2 × `timeout_seconds`), `RLIMIT_CORE` a 0 (nessun file core); Linux: `RLIMIT_AS` = `[raw] max_child_mb` (su macOS il sistema non lo applica);
-  - nel figlio numpy usa un solo thread OpenBLAS: con un thread per core lo spazio di indirizzi crescerebbe di circa 44 MB per core e supererebbe il limite sui PC con molti core;
-  - Windows (Fase 12): niente `rlimit`; il Job Object applica `ProcessMemoryLimit` = `[raw] max_child_mb` (memoria *impegnata*, non spazio di indirizzi come `RLIMIT_AS`: oltre il limite le allocazioni falliscono e la foto risulta «too large»), `ActiveProcessLimit` = 1 (il figlio non avvia altri processi) e nessuna finestra d'errore. Nessun limite di CPU: resta il tempo massimo del padre. Se il Job Object non si crea (per esempio un job padre che non permette job annidati) si prosegue senza e il log lo dice;
-  - all'avvio del primo figlio il server scrive nel log quali protezioni sono attive davvero, per esempio `RAW reader started (dies with server: guard thread; memory limit: NONE (RLIMIT_AS not enforced on macOS, ...))`: nessun sistema dichiara un limite che non applica. Dove un limite non è supportato il figlio prosegue senza, senza errori;
-- **protocollo**: il padre invia una richiesta JSON (`send_bytes`); il figlio risponde con un'intestazione fissa (`raw_child.REPLY`: firma, esito, orientamento, tipo, lunghezza) seguita dai byte del JPEG. Il padre la legge con `recv_bytes(max_preview_mb + margine)`: una risposta più grande si rifiuta dall'intestazione senza leggerla. Mai pickle sui dati del figlio. Risposta troppo grande, malformata o di un tipo inatteso: il padre chiude la connessione, uccide il figlio, la foto risulta «Preview unavailable» e il file successivo avvia un figlio nuovo;
-- le risposte contengono solo codici fissi, mai messaggi delle eccezioni né percorsi; **stdout e stderr del figlio vanno su `os.devnull`** (a livello di descrittore, con `dup2` su 1 e 2, e anche `sys.stdout`/`sys.stderr`; il canale con il server è una Pipe separata), perché LibRaw scrive da sé messaggi come `<percorso>: Unexpected end of file`: i log del server non contengono percorsi;
-- prima di passare il file al figlio il server controlla che sia un file regolare (non un collegamento, non una FIFO), non vuoto (`raw_empty`), entro `max_file_mb` (`raw_too_large`) e che il percorso risolto stia **dentro la cartella della sessione** (come l'esportazione);
-- **nessuna corsa tra controllo e apertura**: il figlio apre il RAW una volta sola partendo dalla cartella della sessione, componente per componente (`dir_fd`, `O_NOFOLLOW | O_NONBLOCK`: nessun collegamento seguito, neanche nelle cartelle intermedie, nessun blocco su una FIFO), controlla con `fstat` che sia lo stesso file regolare visto dal server (dispositivo e inode) e passa a LibRaw **quel descrittore** (`/proc/self/fd/N` su Linux, `/dev/fd/N` su macOS). `rawpy.imread` con un oggetto file non si usa: leggerebbe l'intero RAW in memoria. Su Windows (niente `dir_fd`) il file resta aperto durante la lettura e, senza `FILE_SHARE_DELETE`, non si può rinominare né sostituire; le cartelle intermedie si controllano solo con il percorso risolto del server. Limite residuo su tutti i sistemi: le cartelle *sopra* la cartella della sessione non sono protette (come nell'esportazione);
-- un file che LibRaw non riconosce (troncato, estensione falsa, testo) è `raw_unreadable`;
-- alla fine di ogni importazione il figlio si ferma. All'**arresto del server** (Ctrl+C) il figlio si ferma *prima* di aspettare il job in corso (`terminate`, poi `kill`): un figlio bloccato non fa più aspettare `timeout_seconds`; la foto in lettura si rifà alla ripresa dell'importazione.
+LibRaw is native code (C++) that parses complex binary files: a damaged or crafted file could
+crash it, send it into an infinite loop or make it allocate a lot of memory. The child process
+**isolates the server from crashes and hangs but is not a sandbox**: it has the same privileges as
+the server (same user, can read the same files, including `config.toml`). Therefore:
 
-Nota tecnica: con «spawn» il figlio reimporta il modulo principale del processo padre solo se è uno script; con `python -m selecta` e con i test non succede (`__main__.py` è comunque protetto da `if __name__ == "__main__"`). Gli eseguibili PyInstaller (Fase 12) chiamano `multiprocessing.freeze_support()` come prima istruzione (`packaging/selecta_entry.py` e `selecta.cli.main`): il figlio rilancia lo stesso eseguibile, che lo riconosce ed esegue solo il figlio. Il test di fumo della CI lo verifica su ogni sistema importando dei DNG con l'eseguibile.
+- reading happens in a **child process** started with `multiprocessing` in **"spawn"** mode (a new
+  process, not a copy of the server), **one file at a time** (lock);
+- each request has a time limit (`[raw] timeout_seconds`, 30 s): if the child does not answer it
+  is killed; if it dies (crash) a new one is started for the next file;
+- in both cases the photo is reported as **"Preview unavailable"** (`raw_preview_unavailable`)
+  among the skipped files, the import continues with the other files and the server never
+  answers 500;
+- **the child's own limits**, set at start-up before importing rawpy, which hold even if the
+  server dies:
+  - Linux: `prctl(PR_SET_PDEATHSIG, SIGKILL)`, the child dies with the server (even if the server
+    is killed with SIGKILL or crashes); right after, it checks that the parent is still the
+    expected one. **This does not exist on macOS and Windows**: on Windows the parent puts the
+    child in a **Job Object** with "kill on job close", and the system terminates it when the
+    server dies, even if killed (`winjob.py`); on every system a **guard thread** in the child
+    waits for the parent to end on the multiprocessing "sentinel" and exits. On macOS the guard
+    thread is the only mechanism: if LibRaw holds the GIL inside a native call, the thread waits
+    for that call to finish, and a child that keeps using CPU meanwhile is stopped by
+    `RLIMIT_CPU`;
+  - Linux and macOS: `RLIMIT_CPU` per request (CPU time already used + 2 × `timeout_seconds`),
+    `RLIMIT_CORE` at 0 (no core file); Linux: `RLIMIT_AS` = `[raw] max_child_mb` (macOS does not
+    enforce it);
+  - in the child numpy uses a single OpenBLAS thread: with one thread per core the address space
+    would grow by about 44 MB per core and exceed the limit on machines with many cores;
+  - Windows: no `rlimit`; the Job Object applies `ProcessMemoryLimit` = `[raw] max_child_mb`
+    (*committed* memory, not address space like `RLIMIT_AS`: beyond the limit allocations fail
+    and the photo is reported as "too large"), `ActiveProcessLimit` = 1 (the child cannot start
+    other processes) and no error dialogs. No CPU limit: the parent's time limit remains. If the
+    Job Object cannot be created (for example a parent job that does not allow nested jobs)
+    Selecta continues without it and says so in the log;
+  - when the first child starts, the server logs which protections are actually active, for
+    example `RAW reader started (dies with server: guard thread; memory limit: NONE (RLIMIT_AS not
+    enforced on macOS, ...))`: no system claims a limit it does not apply. Where a limit is not
+    supported the child continues without it, without errors;
+- **protocol**: the parent sends a JSON request (`send_bytes`); the child answers with a fixed
+  header (`raw_child.REPLY`: signature, outcome, orientation, type, length) followed by the JPEG
+  bytes. The parent reads it with `recv_bytes(max_preview_mb + margin)`: a larger answer is
+  rejected from the header without reading it. Never pickle on data from the child. An answer
+  that is too large, malformed or of an unexpected type: the parent closes the connection, kills
+  the child, the photo is reported as "Preview unavailable" and the next file starts a new child;
+- answers contain only fixed codes, never exception messages or paths; **the child's stdout and
+  stderr go to `os.devnull`** (at descriptor level, with `dup2` on 1 and 2, and also
+  `sys.stdout`/`sys.stderr`; the channel with the server is a separate Pipe), because LibRaw
+  prints messages such as `<path>: Unexpected end of file` on its own: the server logs contain no
+  paths;
+- before passing the file to the child the server checks that it is a regular file (not a link,
+  not a FIFO), not empty (`raw_empty`), within `max_file_mb` (`raw_too_large`) and that the
+  resolved path is **inside the session folder** (as for export);
+- **no race between check and open**: the child opens the RAW only once starting from the session
+  folder, component by component (`dir_fd`, `O_NOFOLLOW | O_NONBLOCK`: no link followed, not even
+  in intermediate folders, no blocking on a FIFO), checks with `fstat` that it is the same regular
+  file the server saw (device and inode) and passes **that descriptor** to LibRaw
+  (`/proc/self/fd/N` on Linux, `/dev/fd/N` on macOS). `rawpy.imread` with a file object is not
+  used: it would read the whole RAW into memory. On Windows (no `dir_fd`) the file stays open
+  while it is read and, without `FILE_SHARE_DELETE`, cannot be renamed or replaced; intermediate
+  folders are checked only with the server's resolved path. Remaining limit on every system: the
+  folders *above* the session folder are not protected (as for export);
+- a file that LibRaw does not recognise (truncated, fake extension, text) is `raw_unreadable`;
+- at the end of every import the child stops. When the **server stops** (Ctrl+C) the child is
+  stopped *before* waiting for the running job (`terminate`, then `kill`): a stuck child no
+  longer makes it wait `timeout_seconds`; the photo being read is redone when the import resumes.
 
-## Metadati
+Technical note: with "spawn" the child re-imports the parent's main module only if it is a
+script; with `python -m selecta` and with the tests this does not happen (`__main__.py` is
+protected by `if __name__ == "__main__"` anyway). The PyInstaller executables call
+`multiprocessing.freeze_support()` as their first statement (`packaging/selecta_entry.py` and
+`selecta.cli.main`): the child relaunches the same executable, which recognises it and runs only
+the child. The CI smoke test checks this on every system by importing DNG files with the
+executable.
 
-Data di scatto, fotocamera, obiettivo, tempo, diaframma e ISO, in quest'ordine di fonti (i campi mancanti si completano con le fonti successive):
+## Metadata
 
-1. **EXIF dell'anteprima incorporata**, letto con lo stesso codice dei JPEG (`imaging.meta_from_exif`). Nota: LibRaw sostituisce l'EXIF dell'anteprima che estrae con il proprio (marca e modello normalizzati, per esempio «Nikon Z 6», data, ISO, tempo, diaframma; niente obiettivo).
-2. **Ripiego: intestazione TIFF/EXIF del RAW** (CR2, NEF, ARW, DNG, PEF, ORF, RW2…), letta nel processo del server con il parser TIFF di Pillow (Python puro, nessun codice nativo), limitata ai primi 4 MB. Origine registrata come `raw_header` quando ne viene la data.
-3. **Ripiego: data di modifica del file**, segnalata (`photos.meta_source = 'file_date'`): l'interfaccia mostra la data con un asterisco e la nota «Date from the file (no capture date in the metadata)».
+Capture date, camera, lens, shutter speed, aperture and ISO, from these sources in this order
+(missing fields are filled from the next sources):
 
-Una data precedente al 1990 non è plausibile per un RAW e si scarta (LibRaw scrive la data 0, cioè il 1970, quando il RAW non ne ha una).
+1. **EXIF of the embedded preview**, read with the same code as for JPEGs
+   (`imaging.meta_from_exif`). Note: LibRaw replaces the EXIF of the preview it extracts with its
+   own (normalised make and model, for example "Nikon Z 6", date, ISO, shutter speed, aperture; no
+   lens).
+2. **Fallback: the RAW's TIFF/EXIF header** (CR2, NEF, ARW, DNG, PEF, ORF, RW2…), read in the
+   server process with Pillow's TIFF parser (pure Python, no native code), limited to the first
+   4 MB. Origin recorded as `raw_header` when the date comes from it.
+3. **Fallback: the file's modification date**, flagged (`photos.meta_source = 'file_date'`): the
+   interface shows the date with an asterisk and the note "Date from the file (no capture date in
+   the metadata)".
 
-## Coppie RAW+JPEG
+A date before 1990 is not plausible for a RAW and is discarded (LibRaw writes date 0, i.e. 1970,
+when the RAW has none).
 
-Un RAW e un JPEG con **lo stesso nome** (senza estensione e senza distinzione tra maiuscole e minuscole: `IMG_1.CR2` e `img_1.jpg`) **nella stessa cartella** sono **una sola foto**: il RAW è il file principale (`photos.path`), il JPEG è il compagno (`photos.companion_path`). Nella griglia compare una volta, con il segno «RAW+JPEG» (solo «RAW» per un RAW da solo).
+## RAW+JPEG pairs
 
-**Anteprima e analisi locale dal JPEG compagno**, se c'è: è un'immagine già sviluppata dalla fotocamera, di solito più grande dell'anteprima incorporata, con l'EXIF completo, e non richiede il processo figlio (più veloce e più sicuro). Nitidezza, esposizione e raggruppamento valgono quindi su quello che la fotocamera ha prodotto. Se il JPEG compagno non si legge, si usa l'anteprima del RAW.
+A RAW and a JPEG with **the same name** (without extension and case-insensitive: `IMG_1.CR2` and
+`img_1.jpg`) **in the same folder** are **a single photo**: the RAW is the main file
+(`photos.path`), the JPEG is the companion (`photos.companion_path`). The grid shows it once, with
+the "RAW+JPEG" badge (just "RAW" for a RAW on its own).
 
-**Casi ambigui, mai uniti in silenzio.** Più RAW con lo stesso nome ed estensioni diverse nella stessa cartella (`DUP.CR2` e `DUP.DNG`), oppure più JPEG con lo stesso nome accanto a un RAW (`foto.jpg` e `foto.JPEG`): ogni file resta una foto separata e l'importazione lo segnala con un avviso («N RAW files were not paired», codice `raw_not_paired`; tabella `import_errors` con `kind = 'notice'`: gli avvisi non tolgono foto).
+**Preview and local analysis from the companion JPEG**, if present: it is an image already
+developed by the camera, usually larger than the embedded preview, with full EXIF, and it does not
+need the child process (faster and safer). Sharpness, exposure and grouping therefore reflect
+what the camera produced. If the companion JPEG cannot be read, the RAW preview is used.
 
-**Conteggi.** Una coppia è una foto ovunque: totale dell'importazione, stima da cartella in New Session, griglia, statistiche, elenco e CSV dei preferiti.
+**Ambiguous cases are never merged silently.** Several RAW files with the same name and different
+extensions in the same folder (`DUP.CR2` and `DUP.DNG`), or several JPEGs with the same name next
+to a RAW (`photo.jpg` and `photo.JPEG`): each file stays a separate photo and the import reports
+it with a notice ("N RAW files were not paired", code `raw_not_paired`; table `import_errors` with
+`kind = 'notice'`: notices do not remove photos).
 
-**JPEG in formato MPO.** Molti `.JPG` (droni DJI, alcune fotocamere) sono «MPO»: un JPEG con un secondo fotogramma. Dalla Fase 11 si accettano (si usa il primo fotogramma); prima venivano scartati come «Not a JPEG file», anche da soli.
+**Counts.** A pair is one photo everywhere: import total, folder estimate in New Session, grid,
+statistics, list and CSV of the selected photos.
 
-## Esportazione e XMP
+**JPEGs in MPO format.** Many `.JPG` files (DJI drones, some cameras) are "MPO": a JPEG with a
+second frame. They are accepted (the first frame is used).
 
-Vedi `docs/esportazione.md` («RAW e coppie RAW+JPEG») e `docs/xmp-e-apprendimento.md` («RAW»). In breve: si esporta il RAW e, per le coppie, anche il JPEG (opzione «RAW only»); l'XMP è sempre riferito al RAW (`foto.CR2.xmp` con `naming = "full"`), mai al JPEG compagno.
+## Export and XMP
+
+See [export.md](export.md#raw-files-and-rawjpeg-pairs) and
+[xmp-and-learning.md](xmp-and-learning.md#raw). In short: the RAW is exported and, for pairs,
+the JPEG too ("RAW only" option); the XMP always refers to the RAW (`photo.CR2.xmp` with
+`naming = "full"`), never to the companion JPEG.
 
 ## config.toml
 
 ```toml
 [raw]
-max_file_mb = 1024      # un RAW più grande non si apre (raw_too_large)
-max_preview_mb = 64     # anteprima incorporata e immagine a metà risoluzione, in MB
-min_preview_px = 800    # anteprima incorporata più piccola (lato lungo) -> sviluppo half_size
-timeout_seconds = 30    # tempo massimo per file nel processo figlio (CPU del figlio: il doppio)
-max_child_mb = 2048     # memoria del figlio (RLIMIT_AS, Linux; 1536-16384) e stima di LibRaw
+max_file_mb = 1024      # a larger RAW is not opened (raw_too_large)
+max_preview_mb = 64     # embedded preview and half-resolution image, in MB
+min_preview_px = 800    # smaller embedded preview (long side) -> half_size development
+timeout_seconds = 30    # time limit per file in the child process (child CPU: twice as much)
+max_child_mb = 2048     # child memory (RLIMIT_AS, Linux; 1536-16384) and LibRaw estimate
 ```
 
-**Perché 2048 MB.** Misurato con LibRaw 0.22 su CR2 Canon EOS 77D e DNG DJI veri: il figlio parte da circa 340 MB di spazio di indirizzi (Python, Pillow, numpy, rawpy) e arriva a circa 545 MB con lo sviluppo half_size di un CR2 da 24 MP (12 thread OpenMP). Con 64 e 128 thread OpenMP (PC con molti core) il picco sale a circa 960 e 1470 MB. Un RAW da 100 MP richiede circa 1 GB secondo la stima di LibRaw. 2048 lascia margine a tutti questi casi e ferma comunque un file che chiede diversi GB. Il minimo accettato è **1536**: il controllore ha misurato 780–1260 MB di spazio di indirizzi del figlio (numpy e librerie) prima di leggere un file, e un limite più basso farebbe fallire anche i RAW validi. Massimo 16384. Su Windows (Fase 12) lo applica il Job Object come memoria impegnata; su macOS il sistema non applica `RLIMIT_AS` e resta solo la stima di LibRaw prima dello sviluppo.
+**Why 2048 MB.** Measured with LibRaw 0.22 on real Canon EOS 77D CR2 and DJI DNG files: the child
+starts at about 340 MB of address space (Python, Pillow, numpy, rawpy) and reaches about 545 MB
+with the half_size development of a 24 MP CR2 (12 OpenMP threads). With 64 and 128 OpenMP threads
+(machines with many cores) the peak rises to about 960 and 1470 MB. A 100 MP RAW needs about 1 GB
+according to LibRaw's estimate. 2048 leaves room for all these cases and still stops a file that
+asks for several GB. The minimum accepted is **1536**: 780–1260 MB of child address space
+(numpy and libraries) were measured before reading any file, and a lower limit would make valid
+RAW files fail too. Maximum 16384. On Windows the Job Object applies it as committed memory; on
+macOS the system does not enforce `RLIMIT_AS` and only LibRaw's estimate before development
+remains.
 
-Un superamento del limite nel figlio diventa `MemoryError` → `raw_too_large`, oppure la morte del figlio → «Preview unavailable»: in entrambi i casi l'importazione continua e il server non cade.
+Exceeding the limit in the child becomes `MemoryError` → `raw_too_large`, or the death of the
+child → "Preview unavailable": in both cases the import continues and the server does not go
+down.
 
-La sezione si aggiunge da sola ai `config.toml` esistenti.
+The section is added automatically to existing `config.toml` files.
 
 ## Database (schema 11)
 
-- `photos.kind`: `'jpeg'` | `'raw'`; `photos.companion_path`: JPEG compagno (o NULL); `photos.meta_source`: `'exif'` | `'raw_header'` | `'file_date'`; `photos.preview_source`: `'jpeg'` | `'companion'` | `'embedded'` | `'developed'`.
-- `import_errors.kind`: `'error'` (file saltato) | `'notice'` (avviso).
-- Indice su `photos.file_hash`: un RAW già importato in un'altra sessione riusa anteprima e metadati senza aprire il figlio.
+- `photos.kind`: `'jpeg'` | `'raw'`; `photos.companion_path`: companion JPEG (or NULL);
+  `photos.meta_source`: `'exif'` | `'raw_header'` | `'file_date'`; `photos.preview_source`:
+  `'jpeg'` | `'companion'` | `'embedded'` | `'developed'`.
+- `import_errors.kind`: `'error'` (skipped file) | `'notice'`.
+- Index on `photos.file_hash`: a RAW already imported in another session reuses its preview and
+  metadata without starting the child.
 
-Le righe dei database precedenti diventano JPEG (`kind = 'jpeg'`).
+Rows from older databases become JPEGs (`kind = 'jpeg'`).
 
-## Tempi e prova con RAW veri (C4)
+## Timing and testing with real RAW files
 
 ```bash
-python scripts/misura_raw.py <cartella_di_RAW>                    # tempo medio e massimo
-python scripts/misura_raw.py <cartella> --min-preview 5000        # forza il ripiego half_size
-python scripts/misura_raw.py <cartella> --salva /tmp/anteprime    # anteprime da guardare
-python scripts/misura_raw.py --sintetici 20                       # senza RAW veri
+python scripts/misura_raw.py <folder_of_RAWs>                     # mean and maximum time
+python scripts/misura_raw.py <folder> --min-preview 5000          # force the half_size fallback
+python scripts/misura_raw.py <folder> --salva <output_folder>     # previews to look at
+python scripts/misura_raw.py --sintetici 20                       # without real RAW files
 ```
 
-Lo script usa lo stesso codice dell'app (processo figlio compreso), apre i RAW solo in lettura e scrive le anteprime in una cartella temporanea. Il primo file include l'avvio del processo figlio.
+The script uses the same code as the app (child process included), opens the RAW files read-only
+and writes the previews to a temporary folder. The first file includes the start-up of the child
+process.
 
-**Prova manuale (C4)**: una cartella con RAW di almeno due marche (meglio se con qualche coppia RAW+JPEG e un CR3 o RAF), importata dall'interfaccia; controllare che le anteprime siano giuste (colori, orientamento verticale/orizzontale), che le coppie compaiano una volta con «RAW+JPEG», poi esportare (con e senza «RAW only») e scrivere gli XMP; aprire `foto.CR2.xmp` in darktable.
+**Manual check**: a folder with RAW files from at least two brands (ideally with some RAW+JPEG
+pairs and a CR3 or RAF), imported from the interface; check that the previews are right (colours,
+portrait/landscape orientation), that pairs appear once with "RAW+JPEG", then export (with and
+without "RAW only") and write the XMP files; open `photo.CR2.xmp` in darktable.

@@ -1,18 +1,18 @@
-## Cosa cambia
+## What changes
 
-<!-- Descrizione breve e motivo. Collega la issue: «Chiude #N». -->
+<!-- Short description and reason. Link the issue: "Closes #N". -->
 
-## Come è stato verificato
+## How it was verified
 
-<!-- Test aggiunti o modificati, comandi eseguiti, prove manuali. -->
+<!-- Tests added or changed, commands run, manual checks. -->
 
-## Controlli
+## Checklist
 
-- [ ] `ruff check .`, `ruff format --check .` e `pytest` passano
-- [ ] Frontend: `npm run lint`, `npm test` e `npm run build` passano (se toccato)
-- [ ] Nessuna chiave API, `config.toml`, database o foto personale nei file o nei log
-- [ ] Nessuna richiesta di rete nei test (provider simulati)
-- [ ] Il server resta solo su `127.0.0.1`; nessuna telemetria
-- [ ] Gli originali non vengono modificati; si scrive solo in `Selecta_selezione` e negli XMP
-- [ ] Nuove dipendenze motivate e lock aggiornati (`scripts/aggiorna_lock.py`)
-- [ ] Testi dell'interfaccia in inglese in `frontend/src/texts.ts`; documentazione aggiornata
+- [ ] `ruff check .`, `ruff format --check .` and `pytest` pass
+- [ ] Frontend: `npm run lint`, `npm test` and `npm run build` pass (if touched)
+- [ ] No API key, `config.toml`, database or personal photo in the files or in the logs
+- [ ] No network requests in the tests (simulated providers)
+- [ ] The server stays on `127.0.0.1` only; no telemetry
+- [ ] Originals are not modified; Selecta writes only to `Selecta_selezione` and XMP files
+- [ ] New dependencies explained and locks updated (`scripts/aggiorna_lock.py`)
+- [ ] Interface texts in English in `frontend/src/texts.ts`; documentation updated

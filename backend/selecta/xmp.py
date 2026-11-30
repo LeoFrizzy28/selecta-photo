@@ -81,7 +81,7 @@ class XmpMark(NamedTuple):
     label: str  # xmp:Label (nome del colore come lo scrivono Lightroom e darktable)
 
 
-# Corrispondenza unica tra decisione e XMP (documentata in docs/xmp-e-apprendimento.md):
+# Corrispondenza unica tra decisione e XMP (documentata in docs/xmp-and-learning.md):
 # - ai_pick_kept: foto consigliata dall'AI e mantenuta nella scelta finale;
 # - kept: mantenuta nella scelta finale (scelta dell'utente o proposta dell'analisi locale);
 # - rejected: scartata dall'utente, oppure non tenuta in una scena che l'utente ha rivisto;

@@ -1,47 +1,50 @@
-# Codice di condotta
+# Code of Conduct
 
-Adattato dal [Contributor Covenant](https://www.contributor-covenant.org), versione 2.1
-(<https://www.contributor-covenant.org/version/2/1/code_of_conduct/>), licenza CC BY 4.0.
-In caso di dubbio fa fede il testo originale.
+Adapted from the [Contributor Covenant](https://www.contributor-covenant.org), version 2.1
+(<https://www.contributor-covenant.org/version/2/1/code_of_conduct/>), licensed under CC BY 4.0.
+In case of doubt the original text prevails.
 
-## Il nostro impegno
+## Our pledge
 
-Chi partecipa a Selecta (maintainer, contributori, chi apre issue) si impegna a rendere la
-partecipazione un'esperienza libera da molestie per tutti, indipendentemente da età,
-corporatura, disabilità visibile o invisibile, etnia, caratteristiche sessuali, identità ed
-espressione di genere, livello di esperienza, istruzione, condizione socio-economica,
-nazionalità, aspetto, origine, religione, orientamento sessuale.
+Everyone who takes part in Selecta (maintainers, contributors, people opening issues) pledges to
+make participation a harassment-free experience for everyone, regardless of age, body size,
+visible or invisible disability, ethnicity, sex characteristics, gender identity and expression,
+level of experience, education, socio-economic status, nationality, personal appearance, race,
+caste, colour, religion, or sexual identity and orientation.
 
-## Comportamenti attesi
+## Expected behaviour
 
-- Empatia e gentilezza verso gli altri.
-- Rispetto per opinioni, punti di vista ed esperienze diverse.
-- Critiche costruttive, date e accettate con garbo.
-- Assumersi la responsabilità dei propri errori, scusarsi con chi ne è colpito e imparare.
-- Mettere al centro il bene della comunità, non solo il proprio.
+- Showing empathy and kindness toward other people.
+- Being respectful of differing opinions, viewpoints and experiences.
+- Giving and gracefully accepting constructive feedback.
+- Accepting responsibility for our mistakes, apologising to those affected and learning from the
+  experience.
+- Focusing on what is best for the community, not just for ourselves.
 
-## Comportamenti inaccettabili
+## Unacceptable behaviour
 
-- Linguaggio o immagini sessualizzati, attenzioni o avances sessuali di qualsiasi tipo.
-- Trolling, commenti offensivi o denigratori, attacchi personali o politici.
-- Molestie pubbliche o private.
-- Pubblicare informazioni private altrui (indirizzi, email, foto) senza consenso esplicito.
-- Altri comportamenti ragionevolmente inappropriati in un contesto professionale.
+- Sexualised language or imagery, and sexual attention or advances of any kind.
+- Trolling, insulting or derogatory comments, and personal or political attacks.
+- Public or private harassment.
+- Publishing others' private information (such as addresses, email or photos) without their
+  explicit permission.
+- Other conduct which could reasonably be considered inappropriate in a professional setting.
 
-## Responsabilità e applicazione
+## Responsibilities and enforcement
 
-I maintainer chiariscono e fanno rispettare queste regole e possono rimuovere o modificare
-commenti, commit, codice, issue e altri contributi che non le rispettano, spiegandone il motivo
-quando opportuno. Il codice vale in tutti gli spazi del progetto e quando si rappresenta il
-progetto in pubblico.
+The maintainers clarify and enforce these standards and may remove, edit or reject comments,
+commits, code, issues and other contributions that do not follow them, explaining the reason when
+appropriate. This Code of Conduct applies in all project spaces and when someone represents the
+project in public.
 
-Le segnalazioni vanno inviate in privato ai maintainer: **[contatto da definire prima della
-pubblicazione del repository]**. Ogni segnalazione viene esaminata con riservatezza.
+Reports should be sent privately to the maintainer through their GitHub profile:
+<https://github.com/LeoFrizzy28>. Every report is reviewed confidentially.
 
-## Linee guida per le conseguenze
+## Enforcement guidelines
 
-1. **Correzione**: richiamo privato con spiegazione; eventuale scusa pubblica.
-2. **Avvertimento**: avviso con le conseguenze di un comportamento ripetuto; nessuna
-   interazione con le persone coinvolte per un periodo stabilito.
-3. **Sospensione temporanea**: nessuna interazione con la comunità per un periodo stabilito.
-4. **Allontanamento definitivo**: in caso di violazioni gravi o ripetute.
+1. **Correction**: a private, written warning with an explanation; a public apology may be
+   requested.
+2. **Warning**: a warning with consequences for continued behaviour; no interaction with the
+   people involved for a specified period.
+3. **Temporary ban**: no interaction with the community for a specified period.
+4. **Permanent ban**: for serious or repeated violations.

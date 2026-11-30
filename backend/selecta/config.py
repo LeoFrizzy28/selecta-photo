@@ -125,7 +125,7 @@ class AnalysisConfig:
 class MetricsConfig:
     """Soglie dell'analisi locale (Fase 4). Modificabili in `config.toml`, sezione `[metrics]`.
 
-    Significato di ogni chiave e valori consigliati: `docs/soglie-analisi-locale.md`.
+    Significato di ogni chiave e valori consigliati: `docs/local-analysis-thresholds.md`.
 
     Le metriche sono calcolate su un'immagine ridotta a `analysis_size` px (lato lungo), quindi
     non dipendono dalla dimensione dell'anteprima. Le soglie di classificazione si applicano al
@@ -218,7 +218,7 @@ class EvaluationConfig:
 
     La dimensione dei lotti resta `[analysis] batch_size` (consigliata 8-15, modificabile anche
     nelle Impostazioni). Qui: soglia di token per lotto, parallelismo, riprove per i 429 e
-    stime usate prima di partire. Significato di ogni chiave: `docs/valutazione-ai.md`.
+    stime usate prima di partire. Significato di ogni chiave: `docs/ai-evaluation.md`.
     """
 
     # Soglia di token stimati in input per lotto: sopra, il lotto si spezza. Sotto i 100.000
@@ -297,7 +297,7 @@ class XmpConfig:
     con darktable 5.6.1); «adobe» = `foto.xmp` (alternativa, come Adobe: darktable lo legge
     male, vedi la documentazione). `max_existing_kb`: un XMP già
     presente più grande di così non si legge (e quindi non si sovrascrive mai).
-    Vedi `docs/xmp-e-apprendimento.md`.
+    Vedi `docs/xmp-and-learning.md`.
     """
 
     naming: str = "full"
@@ -368,14 +368,14 @@ class RigorConfig:
 
     Per ogni livello (`lenient`, `standard`, `strict`):
     - `<livello>_min_sharpness`: nitidezza normalizzata minima (la stessa misura del badge
-      «Blurry», vedi `docs/soglie-analisi-locale.md`); sotto, la foto è uno scarto evidente;
+      «Blurry», vedi `docs/local-analysis-thresholds.md`); sotto, la foto è uno scarto evidente;
     - `<livello>_reject_motion`: una foto mossa (soglie del mosso di `[metrics]`) è uno scarto;
     - `<livello>_reject_exposure`: una foto bruciata o con ombre chiuse (soglie di `[metrics]`)
       è uno scarto;
     - `<livello>_clean_pick`: la foto proposta di una scena è sempre la migliore foto pulita,
       mai uno scarto evidente; una scena fatta solo di scarti non ha nessuna foto proposta.
 
-    Gli scarti evidenti non si inviano all'AI. Significato completo: `docs/rigore-e-profili.md`.
+    Gli scarti evidenti non si inviano all'AI. Significato completo: `docs/rigor-and-profiles.md`.
     """
 
     lenient_min_sharpness: float = 30.0
@@ -826,12 +826,13 @@ _SECTIONS = (
     (
         "metrics",
         MetricsConfig,
-        "# Soglie dell'analisi locale aggiunte da Selecta: vedi docs/soglie-analisi-locale.md\n",
+        "# Soglie dell'analisi locale aggiunte da Selecta: "
+        "vedi docs/local-analysis-thresholds.md\n",
     ),
     (
         "grouping",
         GroupingConfig,
-        "# Soglie del raggruppamento aggiunte da Selecta: vedi docs/raggruppamento-scene.md\n",
+        "# Soglie del raggruppamento aggiunte da Selecta: vedi docs/scene-grouping.md\n",
     ),
     (
         "ollama",
@@ -841,32 +842,32 @@ _SECTIONS = (
     (
         "evaluation",
         EvaluationConfig,
-        "# Valutazione AI a lotti aggiunta da Selecta: vedi docs/valutazione-ai.md\n",
+        "# Valutazione AI a lotti aggiunta da Selecta: vedi docs/ai-evaluation.md\n",
     ),
     (
         "export",
         ExportConfig,
-        "# Esportazione dei preferiti aggiunta da Selecta (Fase 8): vedi docs/esportazione.md\n",
+        "# Esportazione dei preferiti aggiunta da Selecta (Fase 8): vedi docs/export.md\n",
     ),
     (
         "rigor",
         RigorConfig,
-        "# Livelli di rigore aggiunti da Selecta (Fase 9): vedi docs/rigore-e-profili.md\n",
+        "# Livelli di rigore aggiunti da Selecta (Fase 9): vedi docs/rigor-and-profiles.md\n",
     ),
     (
         "models",
         ModelsConfig,
-        "# Modello predefinito per provider (Fase 9): vedi docs/rigore-e-profili.md\n",
+        "# Modello predefinito per provider (Fase 9): vedi docs/rigor-and-profiles.md\n",
     ),
     (
         "xmp",
         XmpConfig,
-        "# File XMP accanto alle foto (Fase 10): vedi docs/xmp-e-apprendimento.md\n",
+        "# File XMP accanto alle foto (Fase 10): vedi docs/xmp-and-learning.md\n",
     ),
     (
         "learning",
         LearningConfig,
-        "# Apprendimento dei gusti (Fase 10): vedi docs/xmp-e-apprendimento.md\n",
+        "# Apprendimento dei gusti (Fase 10): vedi docs/xmp-and-learning.md\n",
     ),
     (
         "raw",
