@@ -116,7 +116,7 @@ or, in a virtual environment, `python -m pip install "selecta-photo[raw]"`.
 Release candidates (such as the current `1.0.0rc1`) are published only to TestPyPI; the commands
 above work once the final version is on PyPI. Until then, build the wheel yourself
 ([docs/distribution.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/distribution.md#python-package-and-pipx)) and install it with
-`pipx install "selecta_photo-<version>-py3-none-any.whl[raw]"`.
+`pipx install "./dist/selecta_photo-<version>-py3-none-any.whl[raw]"`.
 
 On an **Intel Mac** the `[raw]` extra installs rawpy 0.25.1, which has no wheels for Python 3.14:
 use Python 3.12 or 3.13 there.

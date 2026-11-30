@@ -128,7 +128,7 @@ export const TEXTS = {
     // Fase 11: motivi dei file saltati (codici del backend) e avvisi che non tolgono foto.
     reasons: {
       raw_unsupported:
-        'RAW files need the optional RAW support. Install it with: pip install "selecta[raw]" (or pip install -e ".[raw]" from the source folder), then import again.',
+        'RAW files need the optional RAW support. Install it with: pip install "selecta-photo[raw]" (or pip install -e ".[raw]" from the source folder), then import again.',
       raw_preview_unavailable: 'Preview unavailable: the RAW file could not be read in time or stopped the reader.',
       raw_unreadable: 'Not a readable RAW file (damaged, truncated or wrong extension).',
       raw_too_large: 'RAW file or embedded preview too large (see [raw] in config.toml).',
