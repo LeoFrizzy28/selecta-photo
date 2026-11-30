@@ -1,9 +1,9 @@
-import { AlertTriangle, Brain, CheckCircle2, Cloud, Cpu, KeyRound, Loader2, SlidersHorizontal, XCircle } from 'lucide-react'
+import { AlertTriangle, AppWindow, Brain, CheckCircle2, Cloud, Cpu, KeyRound, Loader2, SlidersHorizontal, XCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api.ts'
-import type { Catalog, CloudProvider, ConfigStatus, LearningStatus, ProviderId } from '../api.ts'
+import type { Catalog, CloudProvider, ConfigStatus, LauncherStatus, LearningStatus, ProviderId } from '../api.ts'
 import { isLoopbackUrl, useConfig } from '../components/ConfigContext.tsx'
 import { TEXTS } from '../texts.ts'
 
@@ -524,7 +524,53 @@ function GeneralCard({ status }: { status: ConfigStatus }) {
         </div>
       </div>
       {error && <p className="mt-3 text-xs text-red">{error}</p>}
+      <LauncherRow />
     </section>
+  )
+}
+
+// «Applications menu» (solo Linux, fuori da Docker): aggiunge o toglie la voce del menu.
+function LauncherRow() {
+  const [launcher, setLauncher] = useState<LauncherStatus | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    api
+      .appStatus()
+      .then((s) => setLauncher(s.launcher ?? null))
+      .catch(() => {})
+  }, [])
+
+  if (!launcher?.supported) return null
+  const added = launcher.state === 'accepted'
+
+  const change = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      setLauncher((await api.launcher(added ? 'remove' : 'install')).launcher)
+    } catch (e) {
+      setError(e instanceof ApiError && e.kind === 'launcher_not_ours' ? T.launcher.notOurs : T.launcher.error)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mt-4 border-t border-bd pt-4" data-testid="launcher-row">
+      <span className="flabel">
+        <AppWindow size={12} className="mr-1 inline" />
+        {T.launcher.label}
+      </span>
+      <div className="flex items-center justify-between gap-4">
+        <p className="text-xs text-t2">{added ? T.launcher.added : T.launcher.notAdded}</p>
+        <button type="button" className="btn btn-s shrink-0" disabled={busy} onClick={() => void change()}>
+          {added ? T.launcher.remove : T.launcher.add}
+        </button>
+      </div>
+      {error && <p className="mt-2 text-xs text-red">{error}</p>}
+    </div>
   )
 }
 

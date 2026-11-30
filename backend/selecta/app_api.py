@@ -1,4 +1,5 @@
-"""Comandi della pagina sul server stesso (Fase 12): battito, saluto, stato e Quit.
+"""Comandi della pagina sul server stesso (Fase 12): battito, saluto, stato e Quit; voce nel
+menu delle applicazioni su Linux (launcher.py).
 
 Tutti con `require_page_of_this_server` (vedi security.py): un altro sito non può chiudere il
 server né tenerlo vivo con battiti finti.
@@ -9,8 +10,10 @@ from __future__ import annotations
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
+from . import launcher
+from .config import ConfigError, load_config
 from .lifecycle import HEARTBEAT_SECONDS, Lifecycle
 from .security import require_page_of_this_server
 
@@ -24,6 +27,12 @@ PAGE_ID = r"^[A-Za-z0-9-]{8,64}$"
 
 class PageBody(BaseModel):
     page: str = Field(pattern=PAGE_ID)
+
+
+class LauncherBody(BaseModel):
+    # Solo il nome dell'azione: nessun percorso o altro campo dal client (extra = 422).
+    model_config = ConfigDict(extra="forbid")
+    action: str = Field(max_length=16)
 
 
 class QuitBody(BaseModel):
@@ -73,9 +82,36 @@ def bye(body: PageBody, request: Request) -> dict[str, str]:
     return {"status": "ok"}
 
 
+def _launcher_status(request: Request) -> dict:
+    """`{supported, state}` della voce nel menu (stato riletto da config.toml)."""
+    try:
+        state = load_config().app.launcher
+    except ConfigError:
+        state = request.app.state.config.app.launcher
+    return launcher.status(bool(getattr(request.app.state, "desktop_host", False)), state)
+
+
 @router.get("/status")
 def status(request: Request) -> dict:
-    return _status(request)
+    return {**_status(request), "launcher": _launcher_status(request)}
+
+
+@router.post("/launcher")
+def launcher_action(body: LauncherBody, request: Request) -> dict:
+    """`install` (scrive la voce), `decline` («Not now») o `remove` (Settings). Il percorso
+    dell'eseguibile lo calcola il server; la risposta non contiene percorsi."""
+    if body.action not in launcher.ACTIONS:
+        raise HTTPException(status_code=400, detail={"error": "unknown_action"})
+    if not launcher.supported(bool(getattr(request.app.state, "desktop_host", False))):
+        raise HTTPException(status_code=409, detail={"error": "launcher_unsupported"})
+    try:
+        request.app.state.config.app.launcher = launcher.apply_action(body.action)
+    except launcher.LauncherError as exc:
+        code = 409 if exc.kind in ("launcher_not_ours", "launcher_symlink") else 500
+        raise HTTPException(status_code=code, detail={"error": exc.kind}) from None
+    except ConfigError:
+        raise HTTPException(status_code=409, detail={"error": "config_invalid"}) from None
+    return {"launcher": _launcher_status(request)}
 
 
 @router.post("/quit")

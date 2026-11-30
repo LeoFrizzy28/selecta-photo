@@ -2,7 +2,9 @@
 
 Senza argomenti (doppio clic sull'eseguibile) fa tutto da solo: server, browser, chiusura quando
 l'ultima pagina si chiude. Opzioni facoltative: --port, --data-dir, --no-browser,
---keep-running, --version, --check-connection (diagnosi di rete e certificati, netcheck.py).
+--keep-running, --version, --check-connection (diagnosi di rete e certificati, netcheck.py),
+--install-launcher / --uninstall-launcher (voce nel menu delle applicazioni, solo Linux,
+launcher.py).
 SELECTA_NO_BROWSER=1 equivale a --no-browser (test, CI).
 Non esiste un'opzione per ascoltare su altre interfacce: il server è solo locale (vedi
 `server.HOST`). L'immagine Docker, che deve ascoltare dentro il container, avvia uvicorn
@@ -72,6 +74,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="check the HTTPS connection to the AI providers (or to the given addresses) "
         "and exit; no API key is sent",
     )
+    launcher = parser.add_mutually_exclusive_group()
+    launcher.add_argument(
+        "--install-launcher",
+        action="store_true",
+        help="Linux only: add Selecta to your applications menu "
+        "(writes ~/.local/share/applications/selecta.desktop) and exit",
+    )
+    launcher.add_argument(
+        "--uninstall-launcher",
+        action="store_true",
+        help="Linux only: remove the applications menu entry created by Selecta and exit",
+    )
     return parser
 
 
@@ -116,6 +130,11 @@ def main(argv: list[str] | None = None) -> None:
     no_console = sys.stdout is None
     _ensure_std_streams()
     args = build_parser().parse_args(argv)
+    launcher_command = args.install_launcher or args.uninstall_launcher
+    if launcher_command and not sys.platform.startswith("linux"):
+        # Prima di creare la cartella dati e il log: su Windows e macOS non si scrive nulla.
+        print("Selecta: --install-launcher and --uninstall-launcher are Linux only.", flush=True)
+        sys.exit(1)
     if args.data_dir is not None:
         # La cartella dati passa per la variabile d'ambiente già usata da config.data_dir():
         # la eredita anche il processo figlio.
@@ -133,9 +152,19 @@ def main(argv: list[str] | None = None) -> None:
         finally:
             applog.remove(handler)
         sys.exit(0 if ok else 1)
+    if launcher_command:
+        from . import launcher
+
+        try:
+            code = launcher.cli_install() if args.install_launcher else launcher.cli_uninstall()
+        finally:
+            applog.remove(handler)
+        sys.exit(code)
     from .desktop_icon import install as install_icon
+    from .launcher import sync_at_startup
 
     install_icon()  # solo eseguibile Linux: logo per selecta.desktop (desktop_icon.py)
+    sync_at_startup()  # solo Linux, se accettata: voce del menu con l'Exec attuale (launcher.py)
     open_browser = not args.no_browser and os.environ.get(NO_BROWSER_ENV, "") != "1"
     try:
         run(

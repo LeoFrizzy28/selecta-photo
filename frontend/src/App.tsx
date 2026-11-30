@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { ConfigProvider } from './components/ConfigContext.tsx'
+import LauncherPrompt from './components/LauncherPrompt.tsx'
 import ServerState from './components/ServerState.tsx'
 import { SessionsProvider } from './components/SessionsContext.tsx'
 import Sidebar from './components/Sidebar.tsx'
@@ -36,6 +37,7 @@ export default function App() {
             </main>
           </div>
           <Welcome />
+          <LauncherPrompt />
           <ServerState />
         </SessionsProvider>
       </ConfigProvider>

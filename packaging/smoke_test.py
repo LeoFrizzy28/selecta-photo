@@ -29,6 +29,11 @@ F. connessione HTTPS (`selecta --check-connection`) verso un finto server su 127
    risponde, un proxy spento dà «proxy». Con SMOKE_TLS_IMAGE (CI Linux: fedora) lo stesso
    eseguibile gira in quel container, con la CA di prova aggiunta alle CA del sistema: è il
    difetto trovato su Fedora (OpenSSL della build che cerca le CA in /usr/lib/ssl).
+G. voce nel menu delle applicazioni: su Linux `--install-launcher` con HOME e XDG_DATA_HOME in
+   una cartella temporanea scrive `applications/selecta.desktop` (struttura, Exec con il
+   percorso assoluto dell'eseguibile, marcatore, permessi 0644; update-desktop-database finto
+   chiamato sulla cartella), `--uninstall-launcher` la toglie e rifiuta una voce altrui. Su
+   Windows e macOS le due opzioni escono con «Linux only» senza scrivere nulla.
 
 Prima degli avvii (`--target`, dati dichiarati in packaging/targets.py), il valore reale deve
 COINCIDERE con quello dichiarato:
@@ -570,6 +575,98 @@ def run_f_container(exe: Path, url: str, image: str) -> None:
     print(f"F: HTTPS check ok inside {image} ({certs[-1].split('certificates: ')[-1]})", flush=True)
 
 
+def _desktop_exec(value: str) -> str:
+    """Un solo argomento di Exec= (Desktop Entry Specification): escape delle stringhe, `%%`,
+    virgolette con `\\` davanti a `"` `` ` `` `$` `\\`."""
+    value = value.replace("\\\\", "\x00").replace("%%", "%")
+    if not (value.startswith('"') and value.endswith('"')):
+        fail(f"Exec is not quoted: {value!r}")
+    out, i, body = "", 0, value[1:-1].replace("\x00", "\\")
+    while i < len(body):
+        if body[i] == "\\" and i + 1 < len(body):
+            i += 1
+        out += body[i]
+        i += 1
+    return out
+
+
+def run_g(exe: Path, work: Path) -> None:
+    home = work / "home g"
+    data = work / "data-g"
+    fake_bin = work / "fake-bin-g"
+    fake_bin.mkdir()
+    called = work / "udd.txt"
+    udd = fake_bin / "update-desktop-database"
+    udd.write_text(f'#!/bin/sh\nprintf "%s" "$1" > "{called}"\n', "utf-8")
+    udd.chmod(0o755)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("SELECTA_", "XDG_"))}
+    env.update(
+        HOME=str(home),
+        XDG_DATA_HOME=str(home / "share"),
+        XDG_CONFIG_HOME=str(home / "config"),
+        XDG_CACHE_HOME=str(home / "cache"),
+        SELECTA_DATA_DIR=str(data),
+        PATH=str(fake_bin),  # niente kbuildsycoca vero: tocca solo la cartella temporanea
+    )
+
+    def launcher(option: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [str(exe), option], env=env, capture_output=True, text=True, timeout=START_TIMEOUT
+        )
+
+    if sys.platform != "linux":
+        for option in ("--install-launcher", "--uninstall-launcher"):
+            out = launcher(option)
+            if out.returncode == 0 or "Linux only" not in out.stdout + out.stderr:
+                fail(f"G: {option} should refuse with 'Linux only' ({out.returncode})")
+        if data.exists() or home.exists():
+            fail("G: the launcher options wrote files outside Linux")
+        print("G: launcher options refused outside Linux, nothing written", flush=True)
+        return
+    import configparser
+
+    entry = home / "share" / "applications" / "selecta.desktop"
+    out = launcher("--install-launcher")
+    if out.returncode != 0 or not entry.is_file():
+        print(out.stdout, out.stderr)
+        fail("G: --install-launcher did not write the menu entry")
+    cp = configparser.RawConfigParser(interpolation=None, strict=True)
+    cp.optionxform = str
+    cp.read_string(entry.read_text("utf-8"))
+    e = cp["Desktop Entry"]
+    expected = {
+        "Type": "Application",
+        "Name": "Selecta",
+        "Terminal": "false",
+        "Icon": "io.github.leofrizzy28.selecta",
+        "X-Selecta-Launcher": "true",
+    }
+    if any(e.get(k) != v for k, v in expected.items()):
+        fail(f"G: unexpected menu entry {dict(e)}")
+    if _desktop_exec(e["Exec"]) != str(exe.resolve()):
+        fail(f"G: Exec {e['Exec']!r} is not the absolute path of the executable")
+    if entry.stat().st_mode & 0o777 != 0o644:
+        fail(f"G: menu entry permissions {oct(entry.stat().st_mode & 0o777)}")
+    if called.read_text("utf-8") != str(entry.parent):
+        fail("G: update-desktop-database was not called on the applications folder")
+    if 'launcher = "accepted"' not in (data / "config.toml").read_text("utf-8"):
+        fail("G: the choice was not saved in config.toml")
+    if not (home / "share" / "icons" / "hicolor" / "scalable" / "apps").is_dir():
+        fail("G: the icon was not installed before the menu entry")
+    out = launcher("--uninstall-launcher")
+    if out.returncode != 0 or entry.exists():
+        print(out.stdout, out.stderr)
+        fail("G: --uninstall-launcher did not remove the menu entry")
+    entry.write_text("[Desktop Entry]\nType=Application\nName=Other\nExec=/bin/true\n", "utf-8")
+    out = launcher("--uninstall-launcher")
+    if out.returncode == 0 or not entry.exists():
+        fail("G: --uninstall-launcher removed an entry not created by Selecta")
+    log = (data / "logs" / "selecta.log").read_text("utf-8", "replace")
+    if "launcher installed" not in log or str(home) in log or str(exe.parent) in log:
+        fail("G: the log must say 'launcher installed' without paths")
+    print("G: menu entry installed, checked and removed; foreign entry left alone", flush=True)
+
+
 def ico_entries(path: Path) -> list[bytes]:
     """Immagini di un file .ico (ICONDIR + ICONDIRENTRY)."""
     import struct
@@ -713,6 +810,7 @@ def main() -> int:
         run_d(exe, work)
         run_e(exe, work)
         run_f(exe, work, report)
+        run_g(exe, work)
     if [snapshot(f) for f in folders] != before:
         fail("files were written or changed inside the executable's folder (or Selecta.app)")
     print("No files written next to the executable", flush=True)

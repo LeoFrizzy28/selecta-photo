@@ -38,6 +38,14 @@ export const TEXTS = {
     lostTitle: 'Selecta is not running',
     lostBody: 'It was closed or stopped. Start Selecta again, then reload this page.',
     reload: 'Reload',
+    // Voce nel menu delle applicazioni (solo Linux). Tra `…` il comando, mostrato come codice.
+    launcherTitle: 'Add Selecta to your applications menu?',
+    launcherBody:
+      'Selecta opens in your browser. Adding it to the menu lets you start it and pin it to your taskbar like any other app. This writes one small file to ~/.local/share/applications; you can remove it any time with `selecta --uninstall-launcher`.',
+    launcherAdd: 'Add to menu',
+    launcherLater: 'Not now',
+    launcherAdding: 'Adding…',
+    launcherError: 'Could not add Selecta to the menu. You can try again from Settings.',
   },
   sessions: {
     emptyTitle: 'No sessions yet',
@@ -557,6 +565,15 @@ export const TEXTS = {
     batchSize: 'Batch size',
     batchUnit: 'previews / request',
     cacheFolder: 'Cache folder',
+    launcher: {
+      label: 'Applications menu',
+      added: 'Selecta is in your applications menu.',
+      notAdded: 'Add Selecta to your applications menu to start it and pin it like any other app.',
+      add: 'Add',
+      remove: 'Remove',
+      error: 'Could not change the applications menu entry.',
+      notOurs: 'An entry named selecta.desktop that Selecta did not create is in the way: remove it by hand.',
+    },
     saveError: 'Could not save the setting.',
     learning: {
       title: 'Learn from my corrections',

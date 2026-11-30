@@ -1,0 +1,635 @@
+"""Voce nel menu delle applicazioni su Linux (launcher.py): contenuto, scrittura sicura,
+rimozione, stato in config.toml, endpoint e comandi. Nessuna rete; HOME e XDG_DATA_HOME sono
+cartelle temporanee (conftest.py), con la rete di sicurezza sulla cartella delle applicazioni."""
+
+from __future__ import annotations
+
+import configparser
+import json
+import logging
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+from conftest import REFRESH_MENUS
+from fastapi.testclient import TestClient
+
+from selecta import cli, launcher
+from selecta.app import create_app
+from selecta.config import load_config, save_config
+from selecta.lifecycle import Lifecycle
+
+LINUX = sys.platform.startswith("linux")
+WINDOWS = sys.platform == "win32"
+SAME = {"Sec-Fetch-Site": "same-origin"}
+
+STRANI = [
+    "/opt/selecta-1.0/selecta",
+    "/home/me/My Apps/Selecta 1.0/selecta",
+    '/home/me/a"quoted"/selecta',
+    "/home/me/$HOME and ${X}/selecta",
+    "/home/me/100% sure/selecta",
+    "/home/me/Fotografìa/sélecta àccenti/selecta",
+    "/home/me/back\\slash/selecta",
+    "/home/me/`tick`/selecta",
+    "/home/me/semi;colon=eq#hash/selecta",
+]
+
+
+def exec_argv(valore: str) -> list[str]:
+    """Exec come lo interpreta GLib: escape delle stringhe (`\\\\` -> `\\`, `\\s` ...), codici di
+    campo (`%%` -> `%`), poi argomenti tra virgolette doppie con `\\` davanti a `"` `` ` `` `$`
+    `\\`. Rifiuta codici di campo sconosciuti."""
+    out, i = "", 0
+    while i < len(valore):  # escape delle stringhe del file
+        ch = valore[i]
+        if ch == "\\" and i + 1 < len(valore):
+            out += {"s": " ", "n": "\n", "t": "\t", "r": "\r", "\\": "\\"}.get(
+                valore[i + 1], "\\" + valore[i + 1]
+            )
+            i += 2
+            continue
+        out += ch
+        i += 1
+    testo, i = "", 0
+    while i < len(out):  # codici di campo
+        if out[i] == "%":
+            assert i + 1 < len(out) and out[i + 1] == "%", "codice di campo inatteso"
+            testo += "%"
+            i += 2
+            continue
+        testo += out[i]
+        i += 1
+    argv, cur, inside, quoted, i = [], "", False, False, 0
+    while i < len(testo):
+        ch = testo[i]
+        if inside:
+            if ch == "\\":
+                assert i + 1 < len(testo) and testo[i + 1] in '"`$\\', "escape non ammesso"
+                cur += testo[i + 1]
+                i += 1
+            elif ch == '"':
+                inside = False
+            else:
+                assert ch not in "`$", "carattere riservato senza escape"
+                cur += ch
+        elif ch == '"':
+            inside = quoted = True
+        elif ch == " ":
+            if cur or quoted:
+                argv.append(cur)
+            cur, quoted = "", False
+        else:
+            cur += ch
+        i += 1
+    assert not inside, "virgolette non chiuse"
+    if cur or quoted:
+        argv.append(cur)
+    return argv
+
+
+def entry(text: str) -> configparser.SectionProxy:
+    cp = configparser.RawConfigParser(interpolation=None, strict=True)
+    cp.optionxform = str
+    cp.read_string(text)
+    assert cp.sections() == ["Desktop Entry"]
+    return cp["Desktop Entry"]
+
+
+def fake_exe(folder: Path, name: str = "selecta") -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    exe = folder / name
+    exe.write_text("#!/bin/sh\nexit 0\n", "utf-8")
+    exe.chmod(0o755)
+    return exe
+
+
+@pytest.fixture
+def exe(tmp_path, monkeypatch):
+    """Eseguibile finto trovato dal server; la voce è "di Linux" anche sugli altri sistemi solo
+    dove serve (i test che scrivono la voce girano su Linux o forzano is_linux)."""
+    path = fake_exe(tmp_path / "Apps dir" / "Selecta 1.0")
+    monkeypatch.setattr(launcher, "find_executable", lambda: path)
+    monkeypatch.setattr(launcher, "is_linux", lambda: True)
+    return path
+
+
+# ---------- contenuto ----------
+
+
+@pytest.mark.parametrize("percorso", STRANI)
+def test_exec_con_percorso_assoluto_e_escape(percorso):
+    testo = launcher.render(Path(percorso))
+    e = entry(testo)
+    assert exec_argv(e["Exec"]) == [percorso]
+    assert e["Exec"].startswith('"') and e["Exec"].endswith('"')
+    assert "%" not in e["Exec"].replace("%%", "")
+
+
+def test_contenuto_della_voce():
+    e = entry(launcher.render(Path("/opt/selecta/selecta")))
+    assert dict(e) == {
+        "Type": "Application",
+        "Version": "1.5",
+        "Name": "Selecta",
+        "GenericName": "Photo culling",
+        "Comment": "Local AI photo culling: opens in your browser",
+        "Exec": '"/opt/selecta/selecta"',
+        "Icon": "io.github.leofrizzy28.selecta",
+        "Terminal": "false",
+        "Categories": "Graphics;Photography;",
+        "StartupNotify": "false",
+        "X-Selecta-Launcher": "true",
+    }
+    assert launcher.is_ours(launcher.render(Path("/x/selecta")))
+
+
+@pytest.mark.parametrize(
+    "cattivo", ["relative/selecta", "/a\nExec=evil/selecta", "/a\x00b", "/\udcff"]
+)
+def test_percorsi_non_validi_rifiutati(cattivo):
+    with pytest.raises(launcher.LauncherError):
+        launcher.render(Path(cattivo))
+
+
+@pytest.mark.skipif(shutil.which("desktop-file-validate") is None, reason="desktop-file-utils")
+@pytest.mark.parametrize("percorso", STRANI)
+def test_desktop_file_validate(tmp_path, percorso):
+    f = tmp_path / "selecta.desktop"
+    f.write_text(launcher.render(Path(percorso)), "utf-8")
+    out = subprocess.run(["desktop-file-validate", str(f)], capture_output=True, text=True)
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert "error" not in out.stdout.lower()
+
+
+@pytest.mark.skipif(not LINUX or shutil.which("gio") is None, reason="serve gio (GLib)")
+def test_gio_avvia_il_percorso_esatto(tmp_path):
+    """GLib vero: la voce avvia lo script nel percorso con spazi, virgolette, $, accenti, \\."""
+    # Niente «%»: GLib controlla che il programma esista prima di trasformare «%%» in «%», e
+    # rifiuta la voce (limite di GLib; l'escape «%%» è quello della specifica, provato sopra).
+    cartella = tmp_path / 'My "Apps" $HOME caffè `x` back\\slash'
+    cartella.mkdir()
+    segno = tmp_path / "avviato.txt"
+    exe = cartella / "selecta"
+    exe.write_text(f'#!/bin/sh\nprintf "%s" "$0" > "{segno}"\n', "utf-8")
+    exe.chmod(0o755)
+    f = tmp_path / "prova.desktop"
+    f.write_text(launcher.render(exe), "utf-8")
+    subprocess.run(["gio", "launch", str(f)], capture_output=True, timeout=30)
+    fine = time.monotonic() + 15
+    while time.monotonic() < fine and not segno.exists():
+        time.sleep(0.1)
+    assert segno.read_text("utf-8") == str(exe)
+
+
+# ---------- scrittura ----------
+
+
+def test_install_scrive_con_permessi_e_marcatore(exe, tmp_path):
+    path = launcher.install()
+    assert path == tmp_path / "home" / ".local" / "share" / "applications" / "selecta.desktop"
+    e = entry(path.read_text("utf-8"))
+    assert exec_argv(e["Exec"]) == [str(exe)]
+    assert e["X-Selecta-Launcher"] == "true"
+    if not WINDOWS:
+        assert stat.S_IMODE(path.stat().st_mode) == 0o644
+    assert [p.name for p in path.parent.iterdir()] == ["selecta.desktop"]  # nessun temporaneo
+
+
+def test_xdg_data_home_rispettato(exe, tmp_path, monkeypatch):
+    altro = tmp_path / "xdg altro"
+    monkeypatch.setenv("XDG_DATA_HOME", str(altro))
+    assert launcher.install() == altro / "applications" / "selecta.desktop"
+    # relativo: ignorato come vuole la specifica XDG, si usa ~/.local/share
+    monkeypatch.setenv("XDG_DATA_HOME", "relativo")
+    assert launcher.entry_path() == tmp_path / "home" / ".local/share/applications/selecta.desktop"
+
+
+@pytest.mark.skipif(WINDOWS, reason="collegamenti simbolici")
+def test_destinazione_link_simbolico_rifiutata(exe, tmp_path):
+    bersaglio = tmp_path / "bersaglio.txt"
+    bersaglio.write_text("non toccare", "utf-8")
+    dest = launcher.entry_path()
+    dest.parent.mkdir(parents=True)
+    dest.symlink_to(bersaglio)
+    with pytest.raises(launcher.LauncherError) as err:
+        launcher.install()
+    assert err.value.kind == "launcher_symlink"
+    with pytest.raises(launcher.LauncherError):
+        launcher.uninstall()
+    assert dest.is_symlink() and bersaglio.read_text("utf-8") == "non toccare"
+    assert sorted(p.name for p in dest.parent.iterdir()) == ["selecta.desktop"]
+
+
+def test_sostituzione_atomica(exe, monkeypatch):
+    path = launcher.install()
+    vecchio = path.read_text("utf-8")
+    inode = path.stat().st_ino
+    nuovo_exe = fake_exe(exe.parent.parent / "Selecta 2.0")
+    monkeypatch.setattr(launcher, "find_executable", lambda: nuovo_exe)
+
+    originale = os.replace
+
+    def rotto(src, dst):
+        raise OSError("disco pieno")
+
+    # niente monkeypatch.undo(): annullerebbe anche l'isolamento di HOME del conftest
+    monkeypatch.setattr(launcher.os, "replace", rotto)
+    with pytest.raises(launcher.LauncherError):
+        launcher.install()
+    assert path.read_text("utf-8") == vecchio  # mai un file a metà
+    assert [p.name for p in path.parent.iterdir()] == ["selecta.desktop"]  # temporaneo tolto
+    monkeypatch.setattr(launcher.os, "replace", originale)
+    launcher.install()
+    assert exec_argv(entry(path.read_text("utf-8"))["Exec"]) == [str(nuovo_exe)]
+    assert path.stat().st_ino != inode  # file nuovo rinominato al posto del vecchio
+
+
+def test_voce_altrui_non_sovrascritta_ne_rimossa(exe):
+    dest = launcher.entry_path()
+    dest.parent.mkdir(parents=True)
+    altrui = "[Desktop Entry]\nType=Application\nName=Selecta (mine)\nExec=/usr/bin/foo\n"
+    dest.write_text(altrui, "utf-8")
+    for azione in (launcher.install, launcher.uninstall):
+        with pytest.raises(launcher.LauncherError) as err:
+            azione()
+        assert err.value.kind == "launcher_not_ours"
+    assert dest.read_text("utf-8") == altrui
+    # marcatore in un altro gruppo o con valore diverso: non vale
+    for testo in (
+        altrui + "[Other]\nX-Selecta-Launcher=true\n",
+        altrui + "X-Selecta-Launcher=false\n",
+    ):
+        assert not launcher.is_ours(testo)
+
+
+def test_rimozione_solo_della_nostra_voce(exe):
+    assert launcher.uninstall() is False  # non c'era
+    path = launcher.install()
+    assert launcher.uninstall() is True
+    assert not path.exists()
+    assert launcher.uninstall() is False
+
+
+def test_eseguibile_non_trovato_nessun_file(monkeypatch):
+    monkeypatch.setattr(launcher, "find_executable", lambda: None)
+    monkeypatch.setattr(launcher, "is_linux", lambda: True)
+    with pytest.raises(launcher.LauncherError) as err:
+        launcher.install()
+    assert err.value.kind == "launcher_no_executable"
+    assert not launcher.applications_dir().exists()
+
+
+def test_non_linux_non_scrive(monkeypatch):
+    monkeypatch.setattr(launcher, "is_linux", lambda: False)
+    for azione in (launcher.install, launcher.uninstall):
+        with pytest.raises(launcher.LauncherError) as err:
+            azione()
+        assert err.value.kind == "launcher_unsupported"
+    assert not launcher.applications_dir().exists()
+
+
+def test_log_senza_percorsi(exe, caplog):
+    with caplog.at_level(logging.INFO, logger="selecta"):
+        path = launcher.install()
+        launcher.uninstall()
+    testo = caplog.text
+    assert "launcher installed" in testo and "launcher removed" in testo
+    assert str(path.parent) not in testo and str(exe.parent) not in testo
+
+
+# ---------- eseguibile ----------
+
+
+@pytest.mark.skipif(WINDOWS, reason="permessi di esecuzione")
+def test_trova_eseguibile_impacchettato(tmp_path, monkeypatch):
+    archivio = tmp_path / "selecta 1.0"
+    exe = fake_exe(archivio)
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", str(exe))
+    assert launcher.find_executable() is None  # manca _internal
+    (archivio / "_internal").mkdir()
+    assert launcher.find_executable() == exe
+    link = tmp_path / "collegamento"
+    link.symlink_to(exe)
+    monkeypatch.setattr(sys, "executable", str(link))
+    assert launcher.find_executable() == exe  # il file reale, non il collegamento
+    exe.chmod(0o644)
+    assert launcher.find_executable() is None
+
+
+@pytest.mark.skipif(WINDOWS, reason="permessi di esecuzione")
+def test_trova_script_pip(tmp_path, monkeypatch):
+    monkeypatch.delattr(sys, "frozen", raising=False)
+    venv = tmp_path / "venv" / "bin"
+    python = fake_exe(venv, "python")
+    monkeypatch.setattr(sys, "executable", str(python))
+    monkeypatch.setattr(sys, "argv", ["/usr/lib/pytest"])
+    assert launcher.find_executable() is None  # nessuno script selecta accanto all'interprete
+    script = fake_exe(venv)
+    assert launcher.find_executable() == script
+    pipx = fake_exe(tmp_path / "local bin")
+    monkeypatch.setattr(sys, "argv", [str(pipx), "--no-browser"])
+    assert launcher.find_executable() == pipx  # lo script con cui è stato avviato
+    pipx.chmod(0o644)
+    assert launcher.find_executable() == script  # non eseguibile: si scarta
+    monkeypatch.setenv("PATH", str(tmp_path / "local bin"))
+    script.unlink()
+    assert launcher.find_executable() is None  # il PATH non si usa
+
+
+# ---------- aggiornamento dei menu ----------
+
+
+@pytest.mark.skipif(not LINUX, reason="solo Linux")
+def test_aggiornamento_menu_senza_shell_e_ambiente_ripulito(tmp_path, monkeypatch):
+    bin_ = tmp_path / "bin"
+    registro = tmp_path / "chiamate.txt"
+    for nome in ("update-desktop-database", "kbuildsycoca6", "kbuildsycoca5"):
+        f = bin_ / nome
+        bin_.mkdir(exist_ok=True)
+        f.write_text(
+            f'#!/bin/sh\necho "{nome} $* LD=${{LD_LIBRARY_PATH:-none}}" >> "{registro}"\nexit 3\n',
+            "utf-8",
+        )
+        f.chmod(0o755)
+    monkeypatch.setenv("PATH", str(bin_))
+    monkeypatch.setenv("LD_LIBRARY_PATH", "/opt/selecta/_internal")
+    monkeypatch.setenv("LD_LIBRARY_PATH_ORIG", "/usr/lib/mine")
+    REFRESH_MENUS(tmp_path / "apps")  # codici di uscita diversi da 0: ignorati
+    righe = registro.read_text("utf-8").splitlines()
+    assert righe == [
+        f"update-desktop-database {tmp_path / 'apps'} LD=/usr/lib/mine",
+        "kbuildsycoca6  LD=/usr/lib/mine",  # solo il primo dei due
+    ]
+
+
+@pytest.mark.skipif(not LINUX, reason="solo Linux")
+def test_aggiornamento_menu_tempo_scaduto_e_assenti(tmp_path, monkeypatch):
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    lento = bin_ / "update-desktop-database"
+    lento.write_text("#!/bin/sh\nsleep 30\n", "utf-8")
+    lento.chmod(0o755)
+    monkeypatch.setenv("PATH", str(bin_))
+    monkeypatch.setattr(launcher, "REFRESH_TIMEOUT", 0.5)
+    inizio = time.monotonic()
+    REFRESH_MENUS(tmp_path)  # nessuna eccezione
+    assert time.monotonic() - inizio < 10
+    monkeypatch.setenv("PATH", str(tmp_path / "vuota"))
+    REFRESH_MENUS(tmp_path)  # nessuno strumento: nulla
+
+
+# ---------- stato ----------
+
+
+def test_stato_in_config(exe):
+    assert load_config().app.launcher == "unasked"
+    assert launcher.apply_action("decline") == "declined"
+    assert load_config().app.launcher == "declined"
+    assert not launcher.entry_path().exists()
+    assert launcher.apply_action("install") == "accepted"
+    assert load_config().app.launcher == "accepted" and launcher.entry_path().is_file()
+    assert launcher.apply_action("remove") == "declined"
+    assert load_config().app.launcher == "declined" and not launcher.entry_path().exists()
+    with pytest.raises(ValueError):
+        launcher.apply_action("explode")
+
+
+def test_stato_sconosciuto_scritto_a_mano(cartella_dati):
+    save_config(load_config())
+    p = cartella_dati / "config.toml"
+    p.write_text(p.read_text("utf-8").replace('launcher = "unasked"', 'launcher = "maybe"'))
+    assert load_config().app.launcher == "unasked"
+    testo = p.read_text("utf-8")
+    assert "api_key" in testo and "launcher" in testo  # nessun dato sensibile aggiunto
+
+
+def test_avvio_aggiorna_exec_cambiato(exe, monkeypatch, caplog):
+    path = launcher.install()
+    launcher.set_state("accepted")
+    nuovo = fake_exe(exe.parent.parent / "Selecta 2.0")
+    monkeypatch.setattr(launcher, "find_executable", lambda: nuovo)
+    with caplog.at_level(logging.INFO, logger="selecta"):
+        launcher.sync_at_startup()
+    assert exec_argv(entry(path.read_text("utf-8"))["Exec"]) == [str(nuovo)]
+    assert "launcher updated" in caplog.text and str(nuovo.parent) not in caplog.text
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger="selecta"):
+        launcher.sync_at_startup()  # già giusto: nulla
+    assert "launcher updated" not in caplog.text
+
+
+def test_avvio_voce_cancellata_a_mano_non_si_ricrea(exe):
+    path = launcher.install()
+    launcher.set_state("accepted")
+    path.unlink()
+    launcher.sync_at_startup()
+    assert not path.exists()
+    assert load_config().app.launcher == "declined"
+
+
+def test_avvio_non_tocca_voci_altrui_ne_stati_diversi(exe, monkeypatch):
+    dest = launcher.entry_path()
+    dest.parent.mkdir(parents=True)
+    dest.write_text("[Desktop Entry]\nExec=/usr/bin/foo\n", "utf-8")
+    launcher.set_state("accepted")
+    launcher.sync_at_startup()
+    assert dest.read_text("utf-8") == "[Desktop Entry]\nExec=/usr/bin/foo\n"
+    assert load_config().app.launcher == "accepted"
+    dest.unlink()
+    launcher.set_state("unasked")
+    launcher.sync_at_startup()
+    assert load_config().app.launcher == "unasked" and not dest.exists()
+    launcher.set_state("accepted")
+    monkeypatch.setattr(launcher, "is_linux", lambda: False)
+    launcher.sync_at_startup()
+    assert load_config().app.launcher == "accepted"
+
+
+# ---------- endpoint ----------
+
+
+@pytest.fixture
+def client(exe, tmp_path):
+    app = create_app(frontend_dist=tmp_path / "x", lifecycle=Lifecycle(enabled=False))
+    with TestClient(app) as c:
+        yield c
+
+
+def _post(c, body, headers=SAME, **kw):
+    return c.post(
+        "/api/app/launcher",
+        content=json.dumps(body),
+        headers={"Content-Type": "application/json", **headers},
+        **kw,
+    )
+
+
+def test_stato_esposto(client):
+    r = client.get("/api/app/status", headers=SAME).json()
+    assert r["launcher"] == {"supported": True, "state": "unasked"}
+    hb = client.post(
+        "/api/app/heartbeat",
+        content=json.dumps({"page": "pagina-0001"}),
+        headers={"Content-Type": "application/json", **SAME},
+    )
+    assert "launcher" not in hb.json()  # il battito non cambia forma
+
+
+def test_endpoint_install_decline_remove(client, exe):
+    r = _post(client, {"action": "install"})
+    assert r.status_code == 200
+    assert r.json() == {"launcher": {"supported": True, "state": "accepted"}}
+    assert exec_argv(entry(launcher.entry_path().read_text("utf-8"))["Exec"]) == [str(exe)]
+    assert str(exe) not in r.text
+    r = _post(client, {"action": "remove"})
+    assert r.json()["launcher"]["state"] == "declined" and not launcher.entry_path().exists()
+    r = _post(client, {"action": "decline"})
+    assert r.status_code == 200
+    assert client.get("/api/app/status", headers=SAME).json()["launcher"]["state"] == "declined"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"action": "install", "path": "/tmp/evil"},
+        {"action": "install", "exec": "/bin/sh"},
+        {"action": "/tmp/evil"},
+        {"action": "explode"},
+        {"action": ""},
+        {},
+        {"action": ["install"]},
+    ],
+)
+def test_endpoint_rifiuta_azioni_sconosciute_e_percorsi(client, body):
+    r = _post(client, body)
+    assert r.status_code in (400, 422)
+    assert not launcher.entry_path().exists()
+    assert load_config().app.launcher == "unasked"
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"Origin": "http://evil.example"},
+        {"Origin": "http://127.0.0.1:9999"},
+        {"Sec-Fetch-Site": "cross-site"},
+        {"Sec-Fetch-Site": "same-site"},
+        {},  # nessuna prova di venire dalla pagina
+    ],
+)
+def test_endpoint_origin_respinta(client, headers):
+    assert _post(client, {"action": "install"}, headers).status_code == 403
+    assert not launcher.entry_path().exists()
+
+
+def test_endpoint_host_respinto(client):
+    r = _post(client, {"action": "install"}, {**SAME, "Host": "evil.example:8000"})
+    assert r.status_code == 400
+    assert not launcher.entry_path().exists()
+
+
+def test_endpoint_vuole_json(client):
+    r = client.post("/api/app/launcher", data={"action": "install"}, headers=SAME)
+    assert r.status_code in (415, 422)
+    assert not launcher.entry_path().exists()
+
+
+def test_endpoint_voce_altrui(client):
+    dest = launcher.entry_path()
+    dest.parent.mkdir(parents=True)
+    dest.write_text("[Desktop Entry]\nExec=/usr/bin/foo\n", "utf-8")
+    r = _post(client, {"action": "remove"})
+    assert r.status_code == 409 and r.json()["detail"]["error"] == "launcher_not_ours"
+    assert dest.exists()
+
+
+def test_non_linux_non_supportato(client, monkeypatch):
+    monkeypatch.setattr(launcher, "is_linux", lambda: False)
+    assert client.get("/api/app/status", headers=SAME).json()["launcher"]["supported"] is False
+    r = _post(client, {"action": "install"})
+    assert r.status_code == 409 and r.json()["detail"]["error"] == "launcher_unsupported"
+    assert not launcher.applications_dir().exists()
+
+
+def test_eseguibile_assente_non_supportato(client, monkeypatch):
+    monkeypatch.setattr(launcher, "find_executable", lambda: None)
+    assert client.get("/api/app/status", headers=SAME).json()["launcher"]["supported"] is False
+    assert _post(client, {"action": "install"}).status_code == 409
+
+
+def test_docker_non_supportato(exe, tmp_path):
+    # uvicorn --factory (Docker): create_app senza lifecycle, come per la chiusura automatica
+    with TestClient(create_app(frontend_dist=tmp_path / "x")) as c:
+        assert c.get("/api/app/status", headers=SAME).json()["launcher"]["supported"] is False
+        assert _post(c, {"action": "install"}).status_code == 409
+    assert not launcher.applications_dir().exists()
+
+
+# ---------- comandi ----------
+
+
+def test_cli_install_e_uninstall(exe, capsys):
+    with pytest.raises(SystemExit) as fine:
+        cli.main(["--install-launcher"])
+    assert fine.value.code == 0
+    assert launcher.entry_path().is_file()
+    assert load_config().app.launcher == "accepted"
+    assert "added to the applications menu" in capsys.readouterr().out
+    with pytest.raises(SystemExit) as fine:
+        cli.main(["--uninstall-launcher"])
+    assert fine.value.code == 0
+    assert not launcher.entry_path().exists()
+    assert load_config().app.launcher == "declined"
+
+
+def test_cli_uninstall_voce_altrui(exe, capsys):
+    dest = launcher.entry_path()
+    dest.parent.mkdir(parents=True)
+    dest.write_text("[Desktop Entry]\nExec=/usr/bin/foo\n", "utf-8")
+    with pytest.raises(SystemExit) as fine:
+        cli.main(["--uninstall-launcher"])
+    assert fine.value.code == 1
+    assert "not created by Selecta" in capsys.readouterr().err
+    assert dest.exists()
+
+
+def test_cli_install_senza_eseguibile(monkeypatch, capsys):
+    monkeypatch.setattr(launcher, "find_executable", lambda: None)
+    with pytest.raises(SystemExit) as fine:
+        cli.main(["--install-launcher"])
+    assert fine.value.code == 1
+    assert "Could not find the selecta executable" in capsys.readouterr().err
+    assert not launcher.applications_dir().exists()
+
+
+@pytest.mark.parametrize("opzione", ["--install-launcher", "--uninstall-launcher"])
+def test_cli_non_linux(opzione, monkeypatch, cartella_dati, capsys):
+    monkeypatch.setattr(cli.sys, "platform", "darwin")
+    with pytest.raises(SystemExit) as fine:
+        cli.main([opzione])
+    assert fine.value.code == 1
+    assert "Linux only" in capsys.readouterr().out
+    assert not cartella_dati.exists()  # nemmeno la cartella dati o il log
+    assert not launcher.applications_dir().exists()
+
+
+def test_cli_opzioni_esclusive():
+    with pytest.raises(SystemExit):
+        cli.build_parser().parse_args(["--install-launcher", "--uninstall-launcher"])
+
+
+def test_selecta_desktop_dell_archivio_invariato():
+    testo = (Path(__file__).parents[1] / "packaging/linux/selecta.desktop").read_text("utf-8")
+    assert "%k" in testo and "X-Selecta-Launcher" not in testo
+
+
+def test_variabili_isolate():
+    assert os.environ["HOME"].endswith("home")
+    assert launcher.applications_dir().is_relative_to(Path(os.environ["HOME"]))

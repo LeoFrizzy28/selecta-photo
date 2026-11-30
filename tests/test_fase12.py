@@ -123,6 +123,8 @@ def test_cli_nessuna_opzione_per_altre_interfacce():
         "--no-browser",
         "--keep-running",
         "--check-connection",  # solo diagnosi in uscita, nessun server
+        "--install-launcher",  # voce del menu (solo Linux), nessun server
+        "--uninstall-launcher",
     }
     for argomenti in (["--host", "0.0.0.0"], ["--bind", "0.0.0.0"], ["--port", "80"]):
         with pytest.raises(SystemExit):

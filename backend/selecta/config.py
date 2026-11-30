@@ -39,6 +39,9 @@ MAX_KEY_LENGTH = 512  # le chiavi vere sono molto più corte: oltre è certament
 WORKSPACE_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 MAX_BATCH_SIZE = 50  # limite del campo nelle Impostazioni (i file esistenti non si toccano)
 MAX_MOTION_TILES = 16  # zone della griglia del mosso (metrics.MOTION_GRID al quadrato)
+# Voce nel menu delle applicazioni su Linux (launcher.py): domanda non ancora fatta, accettata o
+# rifiutata. Un valore diverso scritto a mano vale «unasked».
+LAUNCHER_STATES = ("unasked", "accepted", "declined")
 
 
 # Un solo blocco per ogni lettura-modifica-scrittura di config.toml (e per l'aggiornamento di
@@ -84,6 +87,8 @@ class AppConfig:
     # Fase 12: il comando `selecta` si chiude da solo quando l'ultima pagina si scollega
     # (lifecycle.py). Non vale per Docker, che la attiva solo con SELECTA_AUTO_QUIT=1.
     auto_quit: bool = True
+    # Voce nel menu delle applicazioni (solo Linux, launcher.py): uno di LAUNCHER_STATES.
+    launcher: str = "unasked"
 
 
 @dataclass
@@ -471,6 +476,8 @@ class Config:
     def validate(self) -> None:
         if not (MIN_PORT <= self.app.port <= MAX_PORT):
             raise ConfigError(f"port must be between {MIN_PORT} and {MAX_PORT}")
+        if self.app.launcher not in LAUNCHER_STATES:
+            raise ConfigError("unknown launcher state")
         if self.provider.name not in PROVIDERS:
             raise ConfigError("unknown provider")
         if self.provider.key_provider not in ("", *CLOUD_PROVIDERS):
@@ -545,6 +552,11 @@ def _numeric_section(raw: dict, cls):
     return out
 
 
+def _launcher_state(app: dict) -> str:
+    value = _typed(app, "launcher", "unasked", str)
+    return value if value in LAUNCHER_STATES else "unasked"
+
+
 def _from_dict(raw: dict) -> Config:
     app, prov, ana = _section(raw, "app"), _section(raw, "provider"), _section(raw, "analysis")
     d = Config()
@@ -553,6 +565,7 @@ def _from_dict(raw: dict) -> Config:
             port=_typed(app, "port", d.app.port, int),
             language=_typed(app, "language", d.app.language, str),
             auto_quit=_typed(app, "auto_quit", d.app.auto_quit, bool),
+            launcher=_launcher_state(app),
         ),
         provider=ProviderConfig(
             name=_typed(prov, "name", d.provider.name, str),
@@ -637,7 +650,8 @@ def _dumps(cfg: Config) -> str:
         "[app]\n"
         f"port = {cfg.app.port}\n"
         f"language = {_toml_str(cfg.app.language)}\n"
-        f"auto_quit = {_toml_value(cfg.app.auto_quit)}\n\n"
+        f"auto_quit = {_toml_value(cfg.app.auto_quit)}\n"
+        f"launcher = {_toml_str(cfg.app.launcher)}\n\n"
         "[provider]\n"
         f"name = {_toml_str(cfg.provider.name)}\n"
         f"api_key = {_toml_str(cfg.provider.api_key)}\n"
@@ -689,6 +703,7 @@ def _desired(cfg: Config) -> dict[str, dict]:
             "port": cfg.app.port,
             "language": cfg.app.language,
             "auto_quit": cfg.app.auto_quit,
+            "launcher": cfg.app.launcher,
         },
         "provider": {
             "name": cfg.provider.name,

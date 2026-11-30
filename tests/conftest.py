@@ -6,9 +6,12 @@ import pytest
 from fastapi.testclient import TestClient
 from platformdirs import user_data_dir
 
-from selecta import config, logging_filter
+from selecta import config, launcher, logging_filter
 
 REAL_DATA_DIR = Path(user_data_dir(config.APP_NAME, appauthor=False)).resolve()
+# Cartella delle applicazioni e tema delle icone reali, calcolati prima di ogni fixture.
+REAL_APPLICATIONS = launcher.applications_dir().resolve()
+REFRESH_MENUS = launcher.refresh_menus  # l'originale, per i test che lo provano con un finto PATH
 
 
 @pytest.fixture(autouse=True)
@@ -20,6 +23,24 @@ def cartella_dati(tmp_path, monkeypatch):
     attuale = config.data_dir().resolve()
     assert attuale.is_relative_to(tmp_path.resolve()) and attuale != REAL_DATA_DIR
     dati.rmdir()  # creata dal controllo: i test del primo avvio la vogliono assente
+    # Home e cartelle XDG finte: la voce del menu (launcher.py) e le icone (desktop_icon.py) non
+    # devono mai finire nella home reale.
+    casa = tmp_path / "home"
+    casa.mkdir()
+    monkeypatch.setenv("HOME", str(casa))
+    for var, sub in (
+        ("XDG_DATA_HOME", ".local/share"),
+        ("XDG_CONFIG_HOME", ".config"),
+        ("XDG_CACHE_HOME", ".cache"),
+    ):
+        monkeypatch.setenv(var, str(casa / sub))
+    # Rete di sicurezza: se la cartella delle applicazioni risolvesse fuori da tmp_path (o nella
+    # home reale) i test si fermano prima di scrivere.
+    menu = launcher.applications_dir().resolve()
+    assert menu.is_relative_to(tmp_path.resolve()) and menu != REAL_APPLICATIONS
+    assert not REAL_APPLICATIONS.is_relative_to(tmp_path.resolve())
+    # Nessun update-desktop-database/kbuildsycoca vero durante i test.
+    monkeypatch.setattr(launcher, "refresh_menus", lambda folder: None)
     yield dati
     logging_filter.clear_secrets()
 

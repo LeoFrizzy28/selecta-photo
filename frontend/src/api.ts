@@ -336,6 +336,15 @@ export interface AppStatus {
   auto_quit: boolean
   heartbeat_seconds: number
   busy: string[] // 'import' | 'evaluation' | 'export'
+  launcher?: LauncherStatus // solo in /api/app/status
+}
+
+// Voce nel menu delle applicazioni (solo Linux, fuori da Docker).
+export type LauncherState = 'unasked' | 'accepted' | 'declined'
+export type LauncherAction = 'install' | 'decline' | 'remove'
+export interface LauncherStatus {
+  supported: boolean
+  state: LauncherState
 }
 
 export class ApiError extends Error {
@@ -371,6 +380,8 @@ const json = (method: string, body: unknown): RequestInit => ({
 
 export const api = {
   appStatus: () => request<AppStatus>('/api/app/status'),
+  launcher: (action: LauncherAction) =>
+    request<{ launcher: LauncherStatus }>('/api/app/launcher', json('POST', { action })),
   quit: (force: boolean) => request<{ status: string }>('/api/app/quit', json('POST', { force })),
   sessions: () => request<Session[]>('/api/sessions'),
   session: (id: number) => request<Session>(`/api/sessions/${id}`),

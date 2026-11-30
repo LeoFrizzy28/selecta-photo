@@ -64,6 +64,9 @@ def create_app(frontend_dist: Path | None = None, lifecycle: Lifecycle | None = 
     SELECTA_AUTO_QUIT=1, e Quit ferma il processo con SIGTERM."""
     install_log_redaction()
     dist = (frontend_dist or default_frontend_dist()).resolve()
+    # Avvio dal comando `selecta` (server.run passa il suo lifecycle) e non da uvicorn --factory
+    # (Docker): solo allora si può offrire la voce nel menu delle applicazioni (launcher.py).
+    desktop_host = lifecycle is not None
     if lifecycle is None:
         lifecycle = Lifecycle(enabled=env_auto_quit() is True, request_exit=_signal_exit)
 
@@ -78,6 +81,7 @@ def create_app(frontend_dist: Path | None = None, lifecycle: Lifecycle | None = 
         app.state.jobs = ImportJobs(cfg.analysis.thumb_size, cfg.metrics, cfg.grouping, cfg.raw)
         app.state.eval_jobs = EvaluationJobs()
         app.state.lifecycle = lifecycle
+        app.state.desktop_host = desktop_host
         lifecycle.set_busy(lambda: busy_activities(app.state))
         lifecycle.start()
         log.info("Selecta %s ready", __version__)
