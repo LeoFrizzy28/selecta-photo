@@ -76,11 +76,39 @@ Command-line options (all optional):
 | `--port PORT` | use this port on 127.0.0.1 (default: the one in `config.toml`, 8000, or the next free one) |
 | `--data-dir DIR` | keep `config.toml`, the database and the preview cache in this folder |
 | `--check-connection [URL ...]` | check the HTTPS connection to the AI providers and exit (no key is sent) |
+| `--install-launcher` | Linux only: add Selecta to your applications menu and exit |
+| `--uninstall-launcher` | Linux only: remove that menu entry and exit |
 | `--version` | print the version |
 
 The environment variable `SELECTA_AUTO_QUIT=0` also turns automatic quitting off (as does
 `[app] auto_quit = false` in `config.toml`). If the browser does not open, the address is written
 in `selecta.log` and in `instance.json` in the data folder.
+
+### Linux: add Selecta to your applications menu
+
+Double-clicking `selecta.desktop` inside the extracted folder works, but KDE asks for confirmation
+every time and Selecta does not appear in the application menu, so you cannot pin it to the
+taskbar. On the first start on Linux, Selecta asks **"Add Selecta to your applications menu?"**:
+
+- **Add to menu** writes one file, `~/.local/share/applications/selecta.desktop`, that starts
+  Selecta from its current absolute path. From then on Selecta is in the menu and in the launcher
+  search (KRunner, GNOME Activities), starts without confirmation and can be pinned to the
+  taskbar.
+- **Not now** saves your answer and the question does not come back.
+
+You can change your mind in **Settings → General → Applications menu** (Add / Remove), or from a
+terminal:
+
+```bash
+selecta --install-launcher     # add (works for the standalone executable and for pip/pipx)
+selecta --uninstall-launcher   # remove
+```
+
+Selecta removes only an entry it created itself (it carries the line `X-Selecta-Launcher=true`);
+an entry you wrote by hand is never overwritten or deleted. If you move the extracted folder or
+extract a new version elsewhere, the next start from the new place updates the entry; if you
+delete the file by hand, Selecta does not recreate it and does not ask again. Not available on
+Windows, macOS or in Docker. Details: [docs/privacy.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/privacy.md#outside-the-data-folder-linux-icon-and-menu-entry).
 
 ### First start: unsigned executables
 
@@ -94,7 +122,7 @@ warning:
   folder: `xattr -dr com.apple.quarantine Selecta.app`.
 - **Linux:** extract the archive, then double-click `selecta.desktop` (on GNOME the first time:
   right-click → **Allow Launching**) or run `./selecta` in a terminal. From the first start on, the
-  file manager shows the Selecta icon (see [docs/privacy.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/privacy.md#outside-the-data-folder-the-linux-icon)).
+  file manager shows the Selecta icon (see [docs/privacy.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/privacy.md#outside-the-data-folder-linux-icon-and-menu-entry)).
   With Docker on SELinux systems see the [Docker](https://github.com/LeoFrizzy28/selecta-photo#docker) section.
 
 Download the executables only from this repository's Releases page and check them with

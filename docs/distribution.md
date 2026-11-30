@@ -55,6 +55,33 @@ Goal: on Windows, macOS and Linux the user types no command.
 | macOS arm64 and Intel | `Selecta.app` | no Dock icon (`LSUIElement`): it has no windows or menus |
 | Linux | `selecta.desktop` (next to `selecta`) | on GNOME the first time: right-click → **Allow Launching** |
 
+**Applications menu (Linux, optional).** The `selecta.desktop` in the archive finds the
+executable through `%k` (its own path), so it works only from the extracted folder: KDE asks for
+confirmation at every double-click and the app is not in the menu, so it cannot be pinned. That
+file cannot simply be copied into the menu. With the user's consent (prompt in the page, Settings,
+or `selecta --install-launcher`) `backend/selecta/launcher.py` **generates** a separate entry in
+`$XDG_DATA_HOME/applications/selecta.desktop` (usually `~/.local/share/applications`) with `Exec`
+set to the absolute path of the executable in use: the real `selecta` next to `_internal` for the
+PyInstaller build, the `selecta` script of the running environment for pip/pipx (`sys.argv[0]` or
+the one next to the interpreter, checked to exist and be executable; never a blind `PATH` search).
+`Exec` is quoted and escaped as the Desktop Entry Specification requires (`"`, `` ` ``, `$`, `\`
+with a backslash, `%` as `%%`, then the string escape of `\`); it is checked with
+`desktop-file-validate` and, for real, with `gio launch` in `tests/test_launcher.py`. Known GLib
+limit: GLib checks that the program exists *before* turning `%%` back into `%`, so on GNOME an
+entry whose path contains `%` is not loaded; avoid `%` in the folder name. The entry carries
+`X-Selecta-Launcher=true`: `--uninstall-launcher` and Settings → Remove delete only such an entry.
+Atomic write (temporary file + `os.replace`, 0644), symbolic links refused, then
+`update-desktop-database` and `kbuildsycoca6`/`kbuildsycoca5` (best effort, short timeout, no
+shell, environment cleaned as for the browser). The state is `[app] launcher` in `config.toml`;
+`GET /api/app/status` exposes `launcher: {supported, state}` and `POST /api/app/launcher` takes
+only `{"action": "install" | "decline" | "remove"}` with the same Origin/Host checks as Quit.
+`supported` is true only on Linux, only when started by the `selecta` command (not in Docker: the
+same rule that turns automatic quitting off) and only if the executable is found. At start-up an
+accepted entry with a different `Exec` is rewritten; a deleted entry is not recreated (state
+becomes `declined`). Nothing changes on Windows and macOS. The archive's `selecta.desktop` stays
+as it is. Smoke test G (`packaging/smoke_test.py`) runs both commands on the built executable with
+`HOME` and `XDG_DATA_HOME` in a temporary folder.
+
 **Start.** Server on 127.0.0.1 (port from `config.toml`, or the first free one), then the default
 browser on the right address. If the browser does not open, the address is in
 `<data folder>/instance.json` and in `<data folder>/logs/selecta.log`.

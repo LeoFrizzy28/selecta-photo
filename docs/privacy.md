@@ -103,7 +103,20 @@ folder only when you ask it to:
 Both write through a hidden temporary file (`.selecta-tmp-…`) in the same folder, renamed when
 complete. Deleting a session does not remove `Selecta_selezione` or the XMP files: they are yours.
 
-### Outside the data folder: the Linux icon
+### Outside the data folder: Linux icon and menu entry
+
+On Windows, macOS and in Docker, Selecta writes nothing outside the data folder and your photo
+folder. On Linux it writes **exactly these files** in your home, and nothing else:
+
+| File | When | How to remove it |
+| --- | --- | --- |
+| `~/.local/share/icons/hicolor/scalable/apps/io.github.leofrizzy28.selecta.svg` | every start of the standalone executable (only if missing or different) | delete it by hand |
+| `~/.local/share/icons/hicolor/256x256/apps/io.github.leofrizzy28.selecta.png` | same | delete it by hand |
+| `~/.local/share/applications/selecta.desktop` | **only with your consent**: "Add to menu", Settings → Applications menu → Add, or `selecta --install-launcher` | Settings → Applications menu → Remove, `selecta --uninstall-launcher`, or delete it by hand |
+
+(`~/.local/share` is replaced by `$XDG_DATA_HOME` when that variable is set to an absolute path.)
+
+#### The icon
 
 The **standalone Linux executable** (not the pip/pipx package and not Docker) installs its icon
 into your icon theme so that `selecta.desktop` and the file manager show the Selecta logo. At
@@ -117,6 +130,27 @@ A file is written only if it is missing or different from the one in the archive
 temporary file in the same folder that is then renamed. If the copy fails, a warning is logged and
 Selecta starts anyway. These two files are not removed automatically; you can delete them by hand
 at any time.
+
+#### The applications menu entry
+
+Written only after you agree (`backend/selecta/launcher.py`). It is a standard desktop entry with
+`Name=Selecta`, the icon name above, `Exec=` with the **absolute path** of the `selecta` you are
+running (the standalone executable next to `_internal`, or the pip/pipx script), and the line
+`X-Selecta-Launcher=true` that marks it as created by Selecta. The path is computed by the server
+itself, never taken from the page. The file is written through a temporary file in the same folder
+that is then renamed, with permissions 0644; if `selecta.desktop` there is a symbolic link Selecta
+refuses and changes nothing. After writing or removing it, Selecta runs `update-desktop-database`
+on that folder and `kbuildsycoca6` (or `kbuildsycoca5`) if they are installed, so the menu updates
+at once; if they are missing or fail, nothing else happens. These are your system's own tools:
+they refresh their usual caches (`mimeinfo.cache` in the applications folder, KDE's `ksycoca` in
+`~/.cache`), exactly as when any other application is installed.
+
+Your answer is saved in `config.toml` as `[app] launcher = "unasked" | "accepted" | "declined"`
+(no other data). At start-up, if you accepted, Selecta checks the entry: if it still carries the
+marker but points to an old path (you moved the folder), it is rewritten; if you deleted it,
+Selecta does not recreate it and stops asking. Selecta removes or overwrites only an entry with
+`X-Selecta-Launcher=true`: an entry you wrote yourself is left untouched. The log records only
+"launcher installed", "launcher removed" or "launcher updated", without paths.
 
 Apart from this, Selecta may start programs on your computer when you ask for it: your default
 browser at start-up, your file manager with "Open folder", and a system notification if the browser
