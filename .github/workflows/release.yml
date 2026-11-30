@@ -1,0 +1,307 @@
+name: Eseguibili e Release
+
+# Eseguibili PyInstaller per Windows, macOS (arm64 e Intel) e Linux, pacchetto Python e
+# pubblicazione (Fase 12). PyInstaller non fa cross-compilazione: ogni sistema si costruisce sul
+# proprio runner.
+# - tag v<X.Y.Z>: build, test di fumo di OGNI eseguibile e, solo se passano tutti, GitHub Release
+#   con archivi, sorgenti di LibRaw e SHA256SUMS; pacchetto su **PyPI**;
+# - tag di prova v<X.Y.Z>-rcN (o aN, bN): stessa cosa, ma la Release è marcata «pre-release» e il
+#   pacchetto va su **TestPyPI**. Un tag rc non può arrivare su PyPI: condizione del job, controllo
+#   della versione dentro il job e ambiente GitHub separato (docs/distribuzione.md);
+# - a mano (workflow_dispatch: Actions → «Eseguibili e Release» → Run workflow) o quando cambiano
+#   i file del packaging: solo build, test di fumo e archivi come artefatti del run. MAI Release,
+#   TestPyPI o PyPI, anche se il run manuale parte da un tag: le prove non consumano tag rc.
+# Repository privato: i minuti macOS contano 10 volte, per questo non gira a ogni push.
+on:
+  push:
+    tags: ["v*"]
+    # Sui rami solo se cambia il packaging (i filtri `paths` non valgono per i tag).
+    branches: ["**"]
+    paths:
+      - "packaging/**"
+      - "requirements/**"
+      - "pyproject.toml"
+      - ".github/workflows/release.yml"
+      - "backend/selecta/cli.py"
+      - "backend/selecta/server.py"
+      - "backend/selecta/raw.py"
+      - "backend/selecta/raw_child.py"
+      - "backend/selecta/winjob.py"
+      - "backend/selecta/security.py"
+      - "backend/selecta/lifecycle.py"
+      - "backend/selecta/instance.py"
+      - "backend/selecta/applog.py"
+      - "backend/selecta/app_api.py"
+      - "backend/selecta/browser.py"
+      - "backend/selecta/desktop_icon.py"
+      - "backend/selecta/netcheck.py"
+      - "backend/selecta/providers/http.py"
+      - "tests/tls/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  versione:
+    name: Versione e tipo di rilascio
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Versione di pyproject.toml (e del tag, se è un tag)
+        id: v
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            python3 packaging/version_check.py --tag "$GITHUB_REF_NAME" --github-output "$GITHUB_OUTPUT"
+          else
+            python3 packaging/version_check.py --github-output "$GITHUB_OUTPUT"
+          fi
+
+  eseguibile:
+    name: Eseguibile ${{ matrix.target }}
+    needs: versione
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Runner e Python devono coincidere con packaging/targets.py (test_fase12 lo controlla).
+        # Python: stessa patch (3.14.10) su Windows, macOS arm64 e Linux; 3.12 e 3.13 sono «solo
+        # sicurezza» e setup-python non ha più build Windows/macOS delle patch nuove.
+        include:
+          - target: windows-x64
+            runner: windows-2025
+            python: "3.14.10"
+          # macOS 15+: opencv-python-headless 5.1.0.95, l'unica wheel arm64 senza librerie GPL.
+          - target: macos-arm64
+            runner: macos-15
+            python: "3.14.10"
+          # Eccezione dichiarata: rawpy 0.25.1 (l'ultima con wheel macOS x86_64, LibRaw 0.21)
+          # non ha wheel per Python 3.14. Il runner Intel potrebbe essere ritirato: controllare
+          # la pagina ufficiale di GitHub runner-images prima di ogni release.
+          - target: macos-x86_64
+            runner: macos-15-intel
+            python: "3.13.17"
+          # Runner più vecchio disponibile: glibc 2.35 (Ubuntu 22.04). Deprecato dal 17/09/2026,
+          # non più supportato dal 17/04/2027: poi build in container (docs/distribuzione.md).
+          - target: linux-x64
+            runner: ubuntu-22.04
+            python: "3.14.10"
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSIONE: ${{ needs.versione.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          # Patch esatta, mai «l'ultima disponibile»: tutti i binari devono avere la stessa.
+          python-version: ${{ matrix.python }}
+          check-latest: false
+      - name: Frontend compilato nel pacchetto
+        run: python scripts/build_frontend.py
+      - name: Dipendenze dal lock (hash verificate) e pacchetto
+        run: |
+          python -m pip install --require-hashes -r requirements/build.txt
+          python -m pip install --no-deps .
+      - name: PyInstaller
+        run: pyinstaller --noconfirm --clean --distpath dist --workpath build/pyinstaller packaging/selecta.spec
+      # Generato da ciò che c'è davvero nel bundle: si ferma se una libreria non è coperta.
+      - name: Licenze (Selecta e terze parti)
+        run: |
+          cp LICENSE dist/selecta/LICENSE.txt
+          python packaging/third_party_licenses.py --bundle dist/selecta --output dist/selecta/THIRD_PARTY_LICENSES.txt
+      # Linux: doppio clic dal gestore di file con selecta.desktop (accanto all'eseguibile).
+      - name: Avvio da gestore di file (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          install -m 755 packaging/linux/selecta.desktop dist/selecta/selecta.desktop
+          install -m 644 packaging/icons/selecta.svg dist/selecta/selecta.svg
+          install -m 644 packaging/icons/selecta.png dist/selecta/selecta.png
+      # Versione di Python, macOS minimo / glibc, assenza di librerie GPL, licenze e copertura di
+      # ogni libreria: il valore reale deve coincidere con quello dichiarato (packaging/targets.py).
+      # Anche l'avvio senza argomenti (doppio clic) con SELECTA_NO_BROWSER=1: nessun browser si
+      # apre in CI. Su macOS i run usano l'eseguibile dentro Selecta.app (figlio dei RAW incluso).
+      # HTTPS verso un finto server locale con CA di prova; su Linux anche dentro Fedora (le CA
+      # stanno altrove rispetto a Ubuntu, dove è costruito l'OpenSSL incluso).
+      - name: Test di fumo dell'eseguibile
+        run: |
+          app=()
+          if [[ "${{ runner.os }}" == "macOS" ]]; then app=(--app dist/Selecta.app); fi
+          if [[ "${{ runner.os }}" == "Linux" ]]; then export SMOKE_TLS_IMAGE=registry.fedoraproject.org/fedora:44; fi
+          python packaging/smoke_test.py dist/selecta --expect-version "$VERSIONE" \
+            --target ${{ matrix.target }} --report build-${{ matrix.target }}.json "${app[@]}"
+      - name: Report di build
+        run: |
+          python - >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json
+          r = json.load(open("build-${{ matrix.target }}.json"))
+          print(f"### Eseguibile {r['target']}\n")
+          print("| Campo | Valore |\n| --- | --- |")
+          for k, v in r.items():
+              print(f"| {k} | {v} |")
+          PY
+      # Archivio e report nella cartella «uscita»: l'artefatto li contiene direttamente (senza
+      # sottocartelle), come li aspetta il job release (packaging/prepare_release.py).
+      # macOS: nell'archivio solo Selecta.app con le licenze accanto (tar conserva permessi e
+      # collegamenti simbolici del pacchetto); i file di licenza non entrano nel .app.
+      - name: Archivio
+        run: |
+          nome="selecta-${VERSIONE}-${{ matrix.target }}"
+          mkdir uscita
+          if [[ "${{ runner.os }}" == "macOS" ]]; then
+            mkdir "dist/$nome"
+            mv dist/Selecta.app "dist/$nome/"
+            mv dist/selecta/LICENSE.txt dist/selecta/THIRD_PARTY_LICENSES.txt "dist/$nome/"
+          else
+            mv dist/selecta "dist/$nome"
+          fi
+          if [[ "${{ runner.os }}" == "Windows" ]]; then
+            (cd dist && 7z a -tzip "../uscita/$nome.zip" "$nome" > /dev/null)
+          else
+            tar -czf "uscita/$nome.tar.gz" -C dist "$nome"
+          fi
+          mv "build-${{ matrix.target }}.json" uscita/
+          ls -l uscita
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: eseguibile-${{ matrix.target }}
+          path: uscita/
+          if-no-files-found: error
+          retention-days: 14
+
+  pacchetto:
+    name: Pacchetto Python (sdist e wheel)
+    needs: versione
+    runs-on: ubuntu-24.04
+    env:
+      VERSIONE: ${{ needs.versione.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.14.10"
+      - name: sdist e wheel con il frontend compilato
+        run: |
+          python scripts/build_frontend.py
+          python -m pip install --require-hashes -r requirements/build.txt
+          python -m build --outdir pacchetto
+          ls pacchetto
+          test -f "pacchetto/selecta_photo-$VERSIONE-py3-none-any.whl"
+          test -f "pacchetto/selecta_photo-$VERSIONE.tar.gz"
+          unzip -l pacchetto/*.whl | grep -q "selecta/web/index.html"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pacchetto-python
+          path: pacchetto/
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: GitHub Release
+    # Solo sul push di un tag (mai da un avvio manuale) e solo se TUTTI gli eseguibili hanno
+    # passato il test di fumo.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [versione, eseguibile]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # creare la Release e caricare i file: solo questo job
+    env:
+      VERSIONE: ${{ needs.versione.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: eseguibile-*
+          path: artefatti
+          merge-multiple: true
+      # Tutti e quattro gli archivi, licenze in ognuno, sorgenti di LibRaw (LGPL 2.1 §4) con
+      # SHA-256 verificato, SHA256SUMS e note: packaging/prepare_release.py.
+      - name: File della Release
+        run: |
+          ls -l artefatti
+          python3 packaging/prepare_release.py artefatti "$VERSIONE" > file-release.txt
+          cat file-release.txt
+          cat artefatti/SHA256SUMS
+      - name: Pubblica la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.versione.outputs.prerelease }}
+        run: |
+          opzioni=()
+          if [[ "$PRERELEASE" == "true" ]]; then opzioni+=(--prerelease); fi
+          mapfile -t file < file-release.txt
+          gh release create "$GITHUB_REF_NAME" --title "Selecta $VERSIONE" \
+            --notes-file artefatti/note.md --verify-tag "${opzioni[@]}" "${file[@]}"
+
+  # Pubblicazione con Trusted Publishing (OIDC): nessun token né segreto nel repository o nei log.
+  # Ogni job ha il proprio ambiente GitHub (pypi / testpypi), lo stesso registrato come
+  # «trusted publisher» su PyPI e su TestPyPI; all'ambiente pypi va data l'approvazione manuale.
+  testpypi:
+    name: Pubblica su TestPyPI (tag rc)
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && needs.versione.outputs.prerelease == 'true'
+    needs: [versione, eseguibile, pacchetto]
+    runs-on: ubuntu-24.04
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/selecta-photo
+    permissions:
+      id-token: write # Trusted Publishing: solo questo job
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: pacchetto-python
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  pypi:
+    name: Pubblica su PyPI (tag definitivi)
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && needs.versione.outputs.prerelease == 'false'
+    needs: [versione, eseguibile, pacchetto]
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/p/selecta-photo
+    permissions:
+      id-token: write # Trusted Publishing: solo questo job
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # Seconda barriera: anche se la condizione del job sbagliasse, una pre-release si ferma qui.
+      - name: Solo versioni definitive
+        run: python3 packaging/version_check.py --tag "$GITHUB_REF_NAME" --require-final
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: pacchetto-python
+          path: dist
+      - name: Nessuna pre-release tra i file da caricare
+        run: |
+          ls dist
+          if ls dist | grep -E -i "[0-9](a|b|rc|\.dev)[0-9]"; then
+            echo "::error::pre-release file in dist/: not publishing to PyPI"; exit 1
+          fi
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

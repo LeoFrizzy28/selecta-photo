@@ -1,0 +1,246 @@
+name: CI
+
+# Test, lint, build, pacchetto, Docker e scansione dei segreti a ogni push e pull request.
+# Gli eseguibili PyInstaller hanno un workflow a parte (release.yml).
+# Azioni fissate per SHA (commento: versione); dipendenze Python dai lock con hash.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend su Python ${{ matrix.python }} (ruff, pytest, pip-audit)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.12: versione minima supportata dal pacchetto; 3.14.10: la patch degli eseguibili e
+        # dell'immagine Docker (packaging/targets.py).
+        python: ["3.12", "3.14.10"]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: ${{ matrix.python }}
+      # Lock con hash (Fase 12), supporto RAW incluso: i test dei RAW girano con LibRaw vero.
+      - name: Dipendenze dal lock e pacchetto
+        run: |
+          python -m pip install --require-hashes -r requirements/dev.txt
+          python -m pip install --no-deps -e .
+      - name: Lint (ruff check)
+        run: ruff check .
+      - name: Formato (ruff format --check)
+        run: ruff format --check .
+      # SELECTA_REQUIRE_RAWPY: i test con rawpy vero falliscono invece di essere saltati.
+      - name: Test (pytest)
+        run: pytest -rs
+        env:
+          SELECTA_REQUIRE_RAWPY: "1"
+      # Vulnerabilità note (database PyPA/OSV) nei lock, per TUTTE le piattaforme: anche le
+      # versioni usate solo su macOS Intel o Windows. pip-audit sta in un ambiente a parte.
+      - name: Audit dei lock (pip-audit)
+        if: matrix.python == '3.12'
+        run: |
+          python -m venv "$RUNNER_TEMP/audit"
+          "$RUNNER_TEMP/audit/bin/python" -m pip install --require-hashes -r requirements/audit.txt
+          "$RUNNER_TEMP/audit/bin/python" scripts/audit_lock.py requirements/runtime.txt requirements/dev.txt requirements/build.txt requirements/audit.txt
+
+  sistemi:
+    name: Fase 12 su ${{ matrix.os }}
+    # Comando, controllo Origin, Job Object (Windows) e thread di guardia (macOS) sui sistemi
+    # veri: in locale si prova solo Linux. Anche avvio senza argomenti, istanza unica (flock /
+    # msvcrt.locking), chiusura automatica e Quit (test_fase12_avvio.py).
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.14.10"
+      - name: Dipendenze dal lock e pacchetto
+        run: |
+          python -m pip install --require-hashes -r requirements/dev.txt
+          python -m pip install --no-deps -e .
+      - name: Test della Fase 12
+        run: pytest -rs tests/test_fase12.py tests/test_fase12_avvio.py
+
+  python313:
+    name: Python 3.13.17 su ${{ matrix.os }}
+    # L'eseguibile macOS Intel usa Python 3.13.17 (rawpy 0.25.1): tutta la suite su quella patch,
+    # anche sul runner Intel (rawpy 0.25.1 vero, LibRaw 0.21.4).
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15-intel]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13.17"
+          check-latest: false
+      - name: Dipendenze dal lock e pacchetto
+        run: |
+          python -m pip install --require-hashes -r requirements/dev.txt
+          python -m pip install --no-deps -e .
+      - name: Versioni di Python e rawpy
+        run: python -c "import platform, rawpy; print(platform.python_version(), rawpy.__version__, rawpy.libraw_version)"
+      - name: Test (pytest)
+        run: pytest -rs
+        env:
+          SELECTA_REQUIRE_RAWPY: "1"
+
+  metriche-opencv:
+    name: Metriche OpenCV 5.0.0.93 contro 5.1.0.95 (macOS arm64)
+    # Su macOS arm64 gli eseguibili usano opencv 5.1.0.95 (senza GPL), altrove 5.0.0.93: le
+    # metriche dell'analisi locale devono restare uguali entro le tolleranze dichiarate.
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.14.10"
+      - name: Dipendenze dal lock (5.1.0.95 su arm64) e pacchetto
+        run: |
+          python -m pip install --require-hashes -r requirements/dev.txt
+          python -m pip install --no-deps -e .
+      - name: Misura con 5.1.0.95, poi con 5.0.0.93 (hash dal lock), confronto
+        run: |
+          python scripts/confronta_metriche_opencv.py misura > m51.json
+          python scripts/confronta_metriche_opencv.py requisito 5.0.0.93 > r50.txt
+          python -m pip install --no-deps --require-hashes -r r50.txt
+          python scripts/confronta_metriche_opencv.py misura > m50.json
+          python scripts/confronta_metriche_opencv.py confronta m50.json m51.json
+
+  frontend:
+    name: Frontend (lint, test, build)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Installa le dipendenze (npm ci)
+        run: npm ci
+      - name: Lint (oxlint)
+        run: npm run lint
+      - name: Test dei tasti rapidi e delle decisioni (node --test)
+        run: npm test
+      - name: Build (tsc + vite)
+        run: npm run build
+
+  pacchetto:
+    name: Pacchetto (sdist, wheel, pipx)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Frontend compilato nel pacchetto
+        run: python scripts/build_frontend.py
+      - name: sdist e wheel
+        run: |
+          python -m pip install --require-hashes -r requirements/build.txt
+          python -m build --outdir dist
+      - name: Contenuto della wheel e dello sdist
+        run: |
+          unzip -l dist/*.whl | grep -q "selecta/web/index.html"
+          unzip -p dist/*.whl '*/entry_points.txt' | grep -q "selecta = selecta.cli:main"
+          unzip -p dist/*.whl '*/METADATA' | grep -q "^License-Expression: MIT$"
+          tar tzf dist/*.tar.gz | grep -q "selecta/web/index.html"
+          if unzip -l dist/*.whl | grep -E "config\.toml|\.db$"; then exit 1; fi
+      # Installazione pulita come farebbe un utente (pipx, ambiente isolato, dipendenze da PyPI).
+      - name: pipx install dalla wheel (con l'extra raw) e avvio
+        run: |
+          python -m pip install pipx
+          export PIPX_HOME="$RUNNER_TEMP/pipx" PIPX_BIN_DIR="$RUNNER_TEMP/pipx-bin"
+          whl=$(ls dist/*.whl)
+          python -m pipx install "${whl}[raw]"
+          "$PIPX_BIN_DIR/selecta" --version
+          dati="$RUNNER_TEMP/dati"
+          "$PIPX_BIN_DIR/selecta" --no-browser --port 8765 --data-dir "$dati" > "$RUNNER_TEMP/selecta.log" 2>&1 &
+          pid=$!
+          for i in $(seq 60); do curl -fs http://127.0.0.1:8765/api/health && break; sleep 1; done
+          curl -fs http://127.0.0.1:8765/api/health | grep -q "\"version\":\"$("$PIPX_BIN_DIR/selecta" --version | cut -d' ' -f2)\""
+          curl -fs http://127.0.0.1:8765/ | grep -q '<div id="root">'
+          curl -fs -X POST -H "Origin: http://127.0.0.1:8765" -H "Content-Type: application/json" \
+            -d "{\"folder\": \"$PWD/samples/photos\"}" http://127.0.0.1:8765/api/sessions
+          ss -ltn | grep 8765 | grep -q "127.0.0.1:8765"
+          kill "$pid"
+          wait "$pid" || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pacchetto-python
+          path: dist/
+          retention-days: 14
+
+  docker:
+    name: Immagine Docker
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Build
+        run: docker build -t selecta:ci .
+      - name: Avvio, utente non root, porta solo su 127.0.0.1
+        run: |
+          test "$(docker run --rm --entrypoint id selecta:ci -u)" = "10001"
+          mkdir -p "$RUNNER_TEMP/dati" "$RUNNER_TEMP/foto/Selecta_selezione"
+          cp samples/photos/*.jpg "$RUNNER_TEMP/foto/"
+          docker run -d --name selecta --user "$(id -u):$(id -g)" -p 127.0.0.1:8000:8000 \
+            -v "$RUNNER_TEMP/dati:/data" -v "$RUNNER_TEMP/foto:/photos:ro" \
+            -v "$RUNNER_TEMP/foto/Selecta_selezione:/photos/Selecta_selezione" selecta:ci
+          for i in $(seq 60); do curl -fs http://127.0.0.1:8000/api/health && break; sleep 1; done
+          docker ps --filter name=selecta --format '{{.Ports}}' | grep -q "^127.0.0.1:8000->8000/tcp$"
+          python3 scripts/prova_esportazione.py --url http://127.0.0.1:8000 --folder /photos
+          ls "$RUNNER_TEMP/foto/Selecta_selezione" | grep -q jpg
+          docker logs selecta 2>&1 | tail -5
+          docker rm -f selecta
+      - name: Nessun file di configurazione o dato nell'immagine
+        run: |
+          if docker run --rm --entrypoint sh selecta:ci -c 'find / -xdev \( -name config.toml -o -name "*.db" \) 2>/dev/null | grep .'; then exit 1; fi
+
+  segreti:
+    name: Scansione dei segreti (gitleaks)
+    runs-on: ubuntu-24.04
+    # Su pull_request gitleaks-action legge i commit della PR (GET /pulls/N/commits).
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # Serve tutta la cronologia: un segreto committato in passato va trovato.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

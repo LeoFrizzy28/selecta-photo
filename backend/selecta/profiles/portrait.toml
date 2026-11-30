@@ -1,0 +1,29 @@
+# Profilo incluso: ritratto. Schema: backend/selecta/profiles.py
+name = "Portrait"
+description = "People: sharp eyes, flattering expression, no blinks."
+order = 30
+prompt = """
+These are portrait photos.
+The eyes must be sharp and open: closed or half-closed eyes, a blink or a blurred face are
+serious faults. Prefer a natural, flattering expression and good skin tones.
+Judge pose, hands and the relation with the background; avoid awkward crops at the joints."""
+
+[[criteria]]
+name = "Eyes"
+weight = 3
+description = "Sharp and open, no blinks."
+
+[[criteria]]
+name = "Expression"
+weight = 3
+description = "Natural, flattering, engaging."
+
+[[criteria]]
+name = "Light on the face"
+weight = 2
+description = "Pleasant light, natural skin tones, no harsh shadows."
+
+[[criteria]]
+name = "Pose and crop"
+weight = 1
+description = "Relaxed pose, hands, no crops at the joints."

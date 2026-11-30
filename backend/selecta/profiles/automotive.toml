@@ -1,0 +1,29 @@
+# Profilo incluso: auto e motorsport. Schema: backend/selecta/profiles.py
+name = "Automotive"
+description = "Cars and motorsport: sharp car, clean panning, reflections under control."
+order = 50
+prompt = """
+These are automotive and motorsport photos.
+The car must be sharp, especially the front and the badge; in panning shots the car should be
+sharp while the background and wheels show motion blur, which is desirable.
+Prefer clean lines, controlled reflections on the bodywork and the whole car in frame."""
+
+[[criteria]]
+name = "Car sharpness"
+weight = 3
+description = "Front, badge and driver area in focus; panning shots sharp on the car."
+
+[[criteria]]
+name = "Framing"
+weight = 2
+description = "Whole car in frame, good angle, space in the direction of travel."
+
+[[criteria]]
+name = "Reflections and light"
+weight = 2
+description = "Bodywork reflections under control, no blown highlights on the paint."
+
+[[criteria]]
+name = "Sense of speed"
+weight = 1
+description = "Wheel spin and background blur in action shots."

@@ -1,0 +1,30 @@
+name: Proposta di funzione
+description: Un'idea per migliorare Selecta.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: Problema
+      description: Quale difficoltà incontri oggi nella selezione delle foto?
+    validations:
+      required: true
+  - type: textarea
+    id: proposta
+    attributes:
+      label: Proposta
+      description: Come dovrebbe funzionare?
+    validations:
+      required: true
+  - type: textarea
+    id: alternative
+    attributes:
+      label: Alternative considerate
+  - type: checkboxes
+    id: principi
+    attributes:
+      label: Principi del progetto
+      description: Selecta resta locale e rispettosa della privacy.
+      options:
+        - label: La proposta non richiede di inviare gli originali, aggiungere telemetria o esporre il server in rete.
+          required: true

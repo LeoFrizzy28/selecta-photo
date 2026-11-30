@@ -1,0 +1,6 @@
+# Strumenti per gli eseguibili (Fase 12): solo build e test di fumo, mai dipendenze di runtime.
+pyinstaller
+# Test di fumo degli eseguibili: elenco dei processi figli, uguale su Windows, macOS e Linux.
+psutil
+# sdist e wheel (python -m build) nel job del pacchetto.
+build

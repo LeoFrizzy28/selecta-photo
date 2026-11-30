@@ -1,0 +1,27 @@
+# Solo ciò che serve alla build: niente segreti, dati locali, ambienti o cronologia.
+.git
+.github
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+frontend/node_modules
+frontend/dist
+backend/selecta/web
+backend/*.egg-info
+dist
+build
+docs
+samples
+tests
+scripts
+packaging
+config.toml
+**/config.toml
+.env
+.env.*
+*.key
+*.db
+*.sqlite
+*.sqlite3

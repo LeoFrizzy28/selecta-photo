@@ -1,0 +1,11 @@
+# Configurazione di gitleaks: le regole predefinite restano tutte attive.
+# Unica eccezione per percorso: la chiave del certificato di PROVA per 127.0.0.1 (Fase 12,
+# tests/tls). La sua CA è di prova, non è installata da nessuna parte e la chiave della CA è
+# stata scartata alla creazione: questo certificato non apre nulla. I falsi positivi singoli
+# restano in .gitleaksignore (una riga per ritrovamento).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Certificato di prova dei test HTTPS locali (tests/tls)"
+paths = ['''^tests/tls/server\.key$''']

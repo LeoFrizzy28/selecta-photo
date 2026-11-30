@@ -1,0 +1,20 @@
+{
+ "automotive:lenient": "v2:automotive:lenient:8fa9012067d023d3:a49c899e32e0",
+ "automotive:standard": "v2:automotive:standard:8fa9012067d023d3:235b66214a10",
+ "automotive:strict": "v2:automotive:strict:8fa9012067d023d3:0b24bfbb4259",
+ "aviation:lenient": "v2:aviation:lenient:ab5541e67ec95aef:a49c899e32e0",
+ "aviation:standard": "v2:aviation:standard:ab5541e67ec95aef:235b66214a10",
+ "aviation:strict": "v2:aviation:strict:ab5541e67ec95aef:0b24bfbb4259",
+ "generic:lenient": "v2:generic:lenient:d95cfb9ec55e6c6a:a49c899e32e0",
+ "generic:standard": "v2:generic:standard:d95cfb9ec55e6c6a:235b66214a10",
+ "generic:strict": "v2:generic:strict:d95cfb9ec55e6c6a:0b24bfbb4259",
+ "nature:lenient": "v2:nature:lenient:0945f516fbb7caff:a49c899e32e0",
+ "nature:standard": "v2:nature:standard:0945f516fbb7caff:235b66214a10",
+ "nature:strict": "v2:nature:strict:0945f516fbb7caff:0b24bfbb4259",
+ "portrait:lenient": "v2:portrait:lenient:f73cd0db05bbfd37:a49c899e32e0",
+ "portrait:standard": "v2:portrait:standard:f73cd0db05bbfd37:235b66214a10",
+ "portrait:strict": "v2:portrait:strict:f73cd0db05bbfd37:0b24bfbb4259",
+ "urban:lenient": "v2:urban:lenient:d1aaa2ea96753aeb:a49c899e32e0",
+ "urban:standard": "v2:urban:standard:d1aaa2ea96753aeb:235b66214a10",
+ "urban:strict": "v2:urban:strict:d1aaa2ea96753aeb:0b24bfbb4259"
+}

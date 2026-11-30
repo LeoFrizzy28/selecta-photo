@@ -1,0 +1,30 @@
+# Profilo incluso: aviazione e spotting. Schema: backend/selecta/profiles.py
+name = "Aviation / Spotting"
+description = "Aircraft in flight or on the ground: sharp airframe, clean registration, good light."
+order = 10
+prompt = """
+These are aviation / plane-spotting photos.
+Prefer frames where the whole aircraft is sharp, the registration and livery are readable,
+and the aircraft is not cut off by the frame edges. Engines, gear and control surfaces
+should be crisp. Heat haze, a soft airframe or a tail cut off are serious faults.
+For propeller aircraft, some prop blur is desirable; a frozen propeller is a minor fault."""
+
+[[criteria]]
+name = "Airframe sharpness"
+weight = 3
+description = "Nose, cockpit and registration in focus, no motion blur or heat haze."
+
+[[criteria]]
+name = "Framing"
+weight = 2
+description = "Whole aircraft in frame, wingtips and tail not cut off, sensible space ahead."
+
+[[criteria]]
+name = "Light and exposure"
+weight = 2
+description = "Even light on the side facing the camera, no blown-out fuselage."
+
+[[criteria]]
+name = "Moment"
+weight = 1
+description = "Interesting phase: rotation, touchdown, vapour, banking."

@@ -1,0 +1,144 @@
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/500.css';
+@import '@fontsource/jetbrains-mono/700.css';
+@import 'tailwindcss';
+
+/* Design token: tema scuro di base, tema chiaro con la classe `light`. */
+:root {
+  --bg: #0a0a0a;
+  --sf: #111111;
+  --sel: #161616;
+  --bd: #262626;
+  --bd2: #404040;
+  --t1: #e5e5e5;
+  --tw: #ffffff;
+  --t2: #a3a3a3;
+  --t3: #737373;
+  --t4: #525252;
+  --chip: #262626;
+  --inbg: #0a0a0a;
+  --hov: #1c1c1c;
+  --blue: #3b82f6;
+  --bluet: #60a5fa;
+  --bluebg: rgba(23, 37, 84, 0.3);
+  --bluebd: rgba(30, 58, 138, 0.5);
+  --green: #4ade80;
+  --red: #f87171;
+  --redbg: rgba(69, 10, 10, 0.35);
+  --redbd: rgba(127, 29, 29, 0.7);
+  --redsolid: #dc2626;
+  --amber: #f59e0b;
+  --amberbg: rgba(69, 26, 3, 0.35);
+  --amberbd: rgba(120, 53, 15, 0.7);
+  --pbg: #ffffff;
+  --pt: #0f172a;
+  --overlay: rgba(0, 0, 0, 0.65);
+  --photobg: #000000;
+  color-scheme: dark;
+}
+:root.light {
+  --bg: #f8fafc;
+  --sf: #ffffff;
+  --sel: #ffffff;
+  --bd: #e2e8f0;
+  --bd2: #cbd5e1;
+  --t1: #0f172a;
+  --tw: #0f172a;
+  --t2: #475569;
+  --t3: #64748b;
+  --t4: #94a3b8;
+  --chip: #f1f5f9;
+  --inbg: #f8fafc;
+  --hov: #f1f5f9;
+  --bluet: #1e3a8a;
+  --bluebg: #eff6ff;
+  --bluebd: #bfdbfe;
+  --green: #16a34a;
+  --red: #dc2626;
+  --redbg: #fef2f2;
+  --redbd: #fecaca;
+  --amber: #d97706;
+  --amberbg: #fffbeb;
+  --amberbd: #fde68a;
+  --pbg: #0f172a;
+  --pt: #ffffff;
+  --overlay: rgba(15, 23, 42, 0.45);
+  --photobg: #e2e8f0;
+  color-scheme: light;
+}
+
+@theme inline {
+  --font-sans: 'JetBrains Mono', ui-monospace, monospace;
+  --color-bg: var(--bg);
+  --color-sf: var(--sf);
+  --color-sel: var(--sel);
+  --color-bd: var(--bd);
+  --color-bd2: var(--bd2);
+  --color-t1: var(--t1);
+  --color-tw: var(--tw);
+  --color-t2: var(--t2);
+  --color-t3: var(--t3);
+  --color-t4: var(--t4);
+  --color-chip: var(--chip);
+  --color-inbg: var(--inbg);
+  --color-hov: var(--hov);
+  --color-blue: var(--blue);
+  --color-bluet: var(--bluet);
+  --color-bluebg: var(--bluebg);
+  --color-bluebd: var(--bluebd);
+  --color-green: var(--green);
+  --color-red: var(--red);
+  --color-redbg: var(--redbg);
+  --color-redbd: var(--redbd);
+  --color-redsolid: var(--redsolid);
+  --color-amber: var(--amber);
+  --color-amberbg: var(--amberbg);
+  --color-amberbd: var(--amberbd);
+  --color-pbg: var(--pbg);
+  --color-pt: var(--pt);
+  --color-overlay: var(--overlay);
+  --color-photobg: var(--photobg);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  background: var(--bg);
+  color: var(--t1);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow: hidden; /* la pagina non scorre: scorrono solo i contenuti delle aree */
+}
+
+@layer components {
+  .lbl {
+    @apply text-[10px] font-bold uppercase tracking-widest text-t3;
+  }
+  .card {
+    @apply rounded-lg border border-bd bg-sf p-6;
+  }
+  .cardh {
+    @apply mb-5 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-t3;
+  }
+  .btn {
+    @apply inline-flex h-9 items-center justify-center gap-2 rounded px-4 text-xs font-bold whitespace-nowrap
+      transition-opacity disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-p {
+    @apply bg-pbg text-pt;
+  }
+  .btn-s {
+    @apply border border-bd2 bg-chip text-t1;
+  }
+  .input {
+    @apply h-9 w-full rounded border border-bd bg-inbg px-2.5 text-xs text-t1 outline-none
+      placeholder:text-t4 focus:border-t3;
+  }
+  .flabel {
+    @apply mb-1.5 block text-xs font-medium text-t2;
+  }
+}

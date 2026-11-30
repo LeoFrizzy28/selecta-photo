@@ -1,0 +1,30 @@
+# Profilo incluso: urbano e street. Schema: backend/selecta/profiles.py
+name = "Urban / Street"
+description = "Street and city life: decisive moment, storytelling, geometry."
+order = 40
+prompt = """
+These are urban and street photos.
+The moment and the story matter more than perfect technique: some grain or a slightly soft
+background is acceptable, but the main subject should be readable.
+Prefer the frame with the clearest gesture, interaction or juxtaposition, and strong
+geometry, light and shadow. Tilted horizons are a fault unless clearly intentional."""
+
+[[criteria]]
+name = "Moment"
+weight = 3
+description = "Decisive gesture, expression or interaction."
+
+[[criteria]]
+name = "Composition"
+weight = 2
+description = "Geometry, layers, leading lines, clean edges."
+
+[[criteria]]
+name = "Light"
+weight = 2
+description = "Interesting light and shadow."
+
+[[criteria]]
+name = "Subject sharpness"
+weight = 1
+description = "The main subject is readable."

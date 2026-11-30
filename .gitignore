@@ -1,0 +1,35 @@
+# Segreti e configurazione locale
+config.toml
+.env
+.env.*
+*.key
+!tests/tls/server.key
+
+# Dati locali
+*.db
+*.sqlite
+*.sqlite3
+cache/
+previews/
+Selecta_selezione/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Node
+node_modules/
+frontend/dist/
+
+# Sistema / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+backend/selecta/web/

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Selecta
+GenericName=Photo culling
+Comment=Local AI photo culling: opens in your browser
+# Avvia l'eseguibile che sta nella stessa cartella di questo file (%k = percorso del .desktop).
+# Virgolette ed escape secondo la Desktop Entry Specification: testato in tests/test_fase12_avvio.py.
+Exec=sh -c "exec \\"\\$(dirname \\"\\$0\\")/selecta\\"" %k
+Icon=io.github.leofrizzy28.selecta
+Terminal=false
+Categories=Graphics;Photography;
+StartupNotify=false

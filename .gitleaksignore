@@ -1,0 +1,2 @@
+# Ritrovamenti di gitleaks verificati a mano come falsi positivi.
+# Una riga per ritrovamento (commit:file:regola:riga): MAI regole o cartelle intere.

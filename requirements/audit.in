@@ -1,0 +1,2 @@
+# Audit delle dipendenze (Fase 12): ambiente separato da quello dell'app.
+pip-audit

@@ -1,0 +1,89 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+# Nome su PyPI: «selecta» è occupato. Il pacchetto Python resta `selecta` e il comando `selecta`.
+name = "selecta-photo"
+# Unica fonte della versione (Fase 12): `selecta.__version__`, /api/health, l'interfaccia e gli
+# eseguibili la leggono dai metadati installati (importlib.metadata). Il tag di rilascio è v<versione>.
+version = "1.0.0rc1"
+description = "Open-source, local-first AI photo culling assistant."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+# Dipendenze di runtime: versioni minime qui; le versioni esatte (con hash) stanno nei lock file
+# di `requirements/` (Fase 12), usati da CI, Docker ed eseguibili.
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "pydantic>=2.7",
+    # Cartella dati dell'utente multipiattaforma (config.toml, database, cache).
+    "platformdirs>=4.2",
+    # Lettura dei JPEG, EXIF e creazione delle anteprime (Fase 2).
+    "Pillow>=11.0",
+    # Analisi locale (Fase 4): varianza del Laplaciano, filtri e DCT dell'hash percettivo (OpenCV);
+    # numpy >= 2.0 per il calcolo vettoriale e il conteggio dei bit (distanza di Hamming).
+    # La variante "headless" non include l'interfaccia grafica di OpenCV (non serve).
+    # Fase 12 (scelta dell'utente): su macOS arm64 la 5.1.0.95, l'unica wheel arm64 senza
+    # librerie GPL (x264, x265, libpostproc...: le portano la 4.13, la 4.14 e la 5.0.0.93
+    # per arm64). Richiede macOS 15. Altrove resta la 5.0.0.93 del lock.
+    "opencv-python-headless>=4.10; sys_platform != 'darwin' or platform_machine != 'arm64'",
+    "opencv-python-headless>=5.1.0.95; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "numpy>=2.0",
+]
+
+[project.optional-dependencies]
+# Strumenti di sviluppo: test e lint. Installati con: pip install -e ".[dev]"
+dev = [
+    "pytest>=8.3",
+    # Richiesto da fastapi.testclient.TestClient (httpx è deprecato in Starlette; solo test).
+    "httpx2>=2.16",
+    "ruff>=0.6",
+]
+# Supporto RAW (Fase 11), facoltativo: pip install -e ".[raw]".
+# rawpy è l'interfaccia Python di LibRaw, la libreria libera che legge i RAW di quasi tutte le
+# fotocamere (CR2, CR3, NEF, ARW, RAF, ORF, RW2, PEF, DNG...): serve per estrarre l'anteprima
+# incorporata e, se manca, per uno sviluppo a metà risoluzione. Scrivere un lettore proprio
+# vorrebbe dire gestire formati non TIFF (CR3, RAF) e decine di varianti per marca. Le wheel
+# includono LibRaw già compilata (Linux, Windows, macOS; Python 3.12, 3.13 e 3.14 con la 0.28).
+# Si importa solo nel processo figlio che legge i RAW (vedi docs/raw.md).
+# Eccezione macOS Intel (Fase 12, decisione dell'utente): rawpy non pubblica wheel per macOS
+# x86_64 dalla 0.26; lì si resta sulla 0.25.1 (LibRaw più vecchia, docs/distribuzione.md).
+raw = [
+    "rawpy>=0.28; sys_platform != 'darwin'",
+    "rawpy>=0.28; sys_platform == 'darwin' and platform_machine != 'x86_64'",
+    "rawpy==0.25.1; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+]
+
+[project.scripts]
+selecta = "selecta.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/LeoFrizzy28/Selecta-V0.1"
+Issues = "https://github.com/LeoFrizzy28/Selecta-V0.1/issues"
+
+[tool.setuptools.packages.find]
+where = ["backend"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["backend"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["frontend", "docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["selecta"]
+
+# File dati del pacchetto (Fase 9): tabella prezzi e profili per genere inclusi.
+# Fase 12: `web/` è il frontend compilato, copiato da frontend/dist prima della build
+# (scripts/build_frontend.py); non sta nel repository.
+[tool.setuptools.package-data]
+selecta = ["pricing.toml", "profiles/*.toml", "web/**/*"]

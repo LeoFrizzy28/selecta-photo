@@ -1,0 +1,30 @@
+# Profilo incluso: natura e fauna selvatica. Schema: backend/selecta/profiles.py
+name = "Nature / Wildlife"
+description = "Animals and nature: sharp eyes, natural behaviour, clean background."
+order = 20
+prompt = """
+These are nature and wildlife photos.
+The eye of the animal (or the nearest eye) must be sharp: a soft eye is a serious fault even
+if the rest of the body is sharp. Prefer natural behaviour, a head turned towards the camera,
+catchlight in the eye and a background that does not distract.
+Branches crossing the face or a cut-off tail or wing are faults."""
+
+[[criteria]]
+name = "Eye sharpness"
+weight = 3
+description = "Nearest eye in focus, with a catchlight if possible."
+
+[[criteria]]
+name = "Behaviour and pose"
+weight = 2
+description = "Natural action, head angle, interaction."
+
+[[criteria]]
+name = "Background"
+weight = 1
+description = "Clean, not distracting, subject separated from it."
+
+[[criteria]]
+name = "Exposure"
+weight = 1
+description = "Detail kept in white feathers or dark fur."
