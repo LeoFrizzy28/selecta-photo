@@ -863,3 +863,39 @@ def test_icone_dal_pacchetto_con_la_voce(exe, tmp_path, monkeypatch):
     sorgente = Path(__file__).parents[1] / "backend" / "selecta" / "icons"
     assert svg.read_bytes() == (sorgente / "selecta.svg").read_bytes()
     assert png.read_bytes() == (sorgente / "selecta.png").read_bytes()
+
+
+# ---------- C3: mutazioni sopravvissute ----------
+
+
+def test_avvio_del_comando_riscrive_exec_vecchio(exe, monkeypatch):
+    """`selecta` senza argomenti chiama sync_at_startup: la voce accettata con un Exec vecchio
+    si riscrive (se si toglie la chiamata in cli.py questo test fallisce)."""
+    from selecta import server
+
+    vecchio = fake_exe(exe.parent.parent / "Selecta 0.9")
+    path = launcher.install(vecchio)
+    launcher.set_state("accepted")
+    assert exec_argv(entry(path.read_text("utf-8"))["Exec"]) == [str(vecchio)]
+    chiamato = []
+    monkeypatch.setattr(server, "run", lambda **kw: chiamato.append(kw))
+    monkeypatch.setenv("SELECTA_NO_BROWSER", "1")
+    cli.main([])
+    assert chiamato, "server.run non chiamato"
+    assert exec_argv(entry(path.read_text("utf-8"))["Exec"]) == [str(exe)]
+
+
+def test_icona_installata_prima_della_voce(exe, monkeypatch):
+    """install() chiama desktop_icon.install (con consenso) PRIMA di scrivere la voce."""
+    from selecta import desktop_icon
+
+    visto = []
+
+    def finto(*args, **kwargs):
+        visto.append((kwargs.get("with_consent"), launcher.entry_path().exists()))
+        return []
+
+    monkeypatch.setattr(desktop_icon, "install", finto)
+    launcher.install()
+    assert visto == [(True, False)]
+    assert launcher.entry_path().is_file()
