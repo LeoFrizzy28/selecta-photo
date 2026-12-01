@@ -1,8 +1,8 @@
 """Versione da rilasciare e tipo di rilascio (Fase 12), unica fonte per il workflow.
 
-    python packaging/version_check.py [--tag v1.0.0-rc1] [--github-output FILE]
+    python packaging/version_check.py [--tag v1.0.0-rc2] [--github-output FILE]
 
-- legge `version` da pyproject.toml e la normalizza (PEP 440: `1.0.0-rc1` -> `1.0.0rc1`);
+- legge `version` da pyproject.toml e la normalizza (PEP 440: `1.0.0-rc2` -> `1.0.0rc1`);
 - con `--tag` controlla che il tag `v<versione>` coincida (dopo la normalizzazione);
 - `prerelease` è vero per a/b/rc/dev: la GitHub Release diventa «pre-release» e il pacchetto va
   su **TestPyPI**; solo le versioni definitive (`1.0.0`) vanno su PyPI.

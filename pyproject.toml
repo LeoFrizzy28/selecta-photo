@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 name = "selecta-photo"
 # Unica fonte della versione: `selecta.__version__`, /api/health, l'interfaccia e gli
 # eseguibili la leggono dai metadati installati (importlib.metadata). Il tag di rilascio è v<versione>.
-version = "1.0.0rc1"
+version = "1.0.0rc2"
 description = "Open-source, local-first AI photo culling: groups similar shots, scores sharpness and exposure locally, and lets a vision model (your own API key, or Ollama) pick the best frame."
 readme = "README.md"
 license = "MIT"
