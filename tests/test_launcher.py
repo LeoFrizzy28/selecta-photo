@@ -579,6 +579,7 @@ def test_docker_non_supportato(exe, tmp_path):
 # ---------- comandi ----------
 
 
+@pytest.mark.skipif(not LINUX, reason="solo Linux: fuori da Linux la CLI rifiuta il comando")
 def test_cli_install_e_uninstall(exe, capsys):
     with pytest.raises(SystemExit) as fine:
         cli.main(["--install-launcher"])
@@ -593,6 +594,7 @@ def test_cli_install_e_uninstall(exe, capsys):
     assert load_config().app.launcher == "declined"
 
 
+@pytest.mark.skipif(not LINUX, reason="solo Linux: fuori da Linux la CLI rifiuta il comando")
 def test_cli_uninstall_voce_altrui(exe, capsys):
     dest = launcher.entry_path()
     dest.parent.mkdir(parents=True)
@@ -604,6 +606,7 @@ def test_cli_uninstall_voce_altrui(exe, capsys):
     assert dest.exists()
 
 
+@pytest.mark.skipif(not LINUX, reason="solo Linux: fuori da Linux la CLI rifiuta il comando")
 def test_cli_install_senza_eseguibile(monkeypatch, capsys):
     monkeypatch.setattr(launcher, "find_executable", lambda: None)
     with pytest.raises(SystemExit) as fine:
@@ -613,15 +616,19 @@ def test_cli_install_senza_eseguibile(monkeypatch, capsys):
     assert not launcher.applications_dir().exists()
 
 
+@pytest.mark.parametrize("piattaforma", ["darwin", "win32"])
 @pytest.mark.parametrize("opzione", ["--install-launcher", "--uninstall-launcher"])
-def test_cli_non_linux(opzione, monkeypatch, cartella_dati, capsys):
-    monkeypatch.setattr(cli.sys, "platform", "darwin")
+def test_cli_non_linux(opzione, piattaforma, exe, monkeypatch, cartella_dati, capsys):
+    """Su macOS e Windows i comandi della voce del menu escono con 1 senza scrivere nulla, anche
+    con un eseguibile trovato e il launcher che si crede su Linux (fixture `exe`)."""
+    xdg_data = Path(os.environ["XDG_DATA_HOME"])
+    monkeypatch.setattr(sys, "platform", piattaforma)
     with pytest.raises(SystemExit) as fine:
         cli.main([opzione])
     assert fine.value.code == 1
     assert "Linux only" in capsys.readouterr().out
     assert not cartella_dati.exists()  # nemmeno la cartella dati o il log
-    assert not launcher.applications_dir().exists()
+    assert not xdg_data.exists()  # né la voce, né le icone, né altro in $XDG_DATA_HOME
 
 
 def test_cli_opzioni_esclusive():
@@ -886,6 +893,7 @@ def test_avvio_non_riscrive_verso_percorso_non_sicuro(exe, monkeypatch):
     assert path.read_text("utf-8") == vecchio
 
 
+@pytest.mark.skipif(not LINUX, reason="solo Linux: fuori da Linux la CLI rifiuta il comando")
 def test_percorso_con_percento_rifiutato(tmp_path, monkeypatch, capsys):
     path = fake_exe(tmp_path / "100% sure")
     monkeypatch.setattr(launcher, "find_executable", lambda: path)
@@ -903,6 +911,7 @@ def test_percorso_con_percento_rifiutato(tmp_path, monkeypatch, capsys):
     assert not (tmp_path / "home" / ".local" / "share" / "icons").exists()  # nemmeno l'icona
 
 
+@pytest.mark.skipif(not LINUX, reason="solo Linux: fuori da Linux la CLI rifiuta il comando")
 def test_config_rotto_nessuna_voce_scritta(exe, cartella_dati, capsys):
     save_config(load_config())
     (cartella_dati / "config.toml").write_text("[app\nlauncher = ", "utf-8")
