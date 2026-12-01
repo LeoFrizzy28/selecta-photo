@@ -104,6 +104,11 @@ selecta --install-launcher     # add (works for the standalone executable and fo
 selecta --uninstall-launcher   # remove
 ```
 
+**Extract Selecta in a folder of your home** (for example `~/Applications`), not in `/tmp`: the
+menu entry is refused if the executable sits in `/tmp`, `/var/tmp`, `/dev/shm` or in any folder
+that belongs to another user or that other users can write to, because whoever could replace the
+file would run their own program when you click the entry.
+
 Selecta removes only an entry it created itself (it carries the line `X-Selecta-Launcher=true`);
 an entry you wrote by hand is never overwritten or deleted. If you move the extracted folder or
 extract a new version elsewhere, the next start from the new place updates the entry; if you

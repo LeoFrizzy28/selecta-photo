@@ -42,3 +42,16 @@ reporter, if they wish.
   ([docs/distribution.md](docs/distribution.md#docker)).
 - The executables are not signed: download them only from this repository's Releases page
   (`github.com/LeoFrizzy28/selecta-photo`) and verify them with `SHA256SUMS`.
+
+## Known limitations
+
+- The local server listens only on `127.0.0.1` but **does not authenticate its callers**. On a
+  computer shared with other people, another local user can reach it while it runs: see the
+  previews of your session, start an AI evaluation that uses your paid API key, or close the app.
+  The API key itself is never exposed by any API.
+- **Do not use Selecta on shared machines** (several user accounts logged in at the same time,
+  for example over SSH).
+- A per-instance access token is planned for a future version.
+- On Linux, the applications menu entry is refused if the executable is in `/tmp` or in another
+  folder that other users can write to: extract Selecta in a folder of your home
+  ([docs/privacy.md](docs/privacy.md#the-applications-menu-entry)).

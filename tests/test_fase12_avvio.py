@@ -393,6 +393,26 @@ def test_blocco_esclusivo_e_file_rimasto(tmp_path):
     secondo.release()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="permessi POSIX")
+def test_instance_json_solo_per_l_utente(tmp_path):
+    cartella = tmp_path / "istanza"
+    cartella.mkdir()
+    """instance.json nasce 0600 qualunque sia la umask (e anche sopra un temporaneo rimasto)."""
+    vecchia = os.umask(0o000)
+    try:
+        lock = instance.InstanceLock.acquire(cartella)
+        assert lock is not None
+        (cartella / f".{instance.INFO_FILE}.{os.getpid()}.tmp").write_text("resto")
+        lock.publish("http://127.0.0.1:8125/", 8125, "9.9.9")
+    finally:
+        os.umask(vecchia)
+    info = cartella / instance.INFO_FILE
+    assert (info.stat().st_mode & 0o777) == 0o600
+    assert instance.read_url(cartella) == "http://127.0.0.1:8125/"
+    assert sorted(p.name for p in cartella.iterdir()) == [instance.INFO_FILE, instance.LOCK_FILE]
+    lock.release()
+
+
 @pytest.mark.parametrize(
     "contenuto",
     [

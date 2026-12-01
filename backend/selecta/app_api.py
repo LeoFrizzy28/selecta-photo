@@ -96,6 +96,14 @@ def status(request: Request) -> dict:
     return {**_status(request), "launcher": _launcher_status(request)}
 
 
+# Errori dovuti allo stato del computer (non del server): 409, con un messaggio nella pagina.
+_LAUNCHER_CONFLICTS = (
+    "launcher_not_ours",
+    "launcher_symlink",
+    "launcher_unsafe_location",
+)
+
+
 @router.post("/launcher")
 def launcher_action(body: LauncherBody, request: Request) -> dict:
     """`install` (scrive la voce), `decline` («Not now») o `remove` (Settings). Il percorso
@@ -107,7 +115,7 @@ def launcher_action(body: LauncherBody, request: Request) -> dict:
     try:
         request.app.state.config.app.launcher = launcher.apply_action(body.action)
     except launcher.LauncherError as exc:
-        code = 409 if exc.kind in ("launcher_not_ours", "launcher_symlink") else 500
+        code = 409 if exc.kind in _LAUNCHER_CONFLICTS else 500
         raise HTTPException(status_code=code, detail={"error": exc.kind}) from None
     except ConfigError:
         raise HTTPException(status_code=409, detail={"error": "config_invalid"}) from None

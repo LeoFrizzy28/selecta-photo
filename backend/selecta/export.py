@@ -1110,14 +1110,23 @@ def _photo_rows(conn, session_id: int, ids: list[int]) -> dict[int, dict]:
 
 
 def open_in_file_manager(path: str) -> bool:
-    """Apre la cartella con il programma di sistema, senza shell. False se non disponibile."""
+    """Apre la cartella con il programma di sistema, senza shell. False se non disponibile.
+
+    `open`/`xdg-open` si cercano solo nelle voci assolute del PATH (mai nella cartella
+    corrente) e partono con l'ambiente ripulito dall'eseguibile PyInstaller (browser.py)."""
+    from .browser import clean_env, which_absolute
+
     try:
         if sys.platform.startswith("win"):
             os.startfile(path)  # type: ignore[attr-defined]  # noqa: S606
             return True
-        cmd = ["open", path] if sys.platform == "darwin" else ["xdg-open", path]
+        env = clean_env()
+        exe = which_absolute("open" if sys.platform == "darwin" else "xdg-open", env)
+        if exe is None:
+            return False
         subprocess.Popen(  # noqa: S603
-            cmd,
+            [exe, path],
+            env=env,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,

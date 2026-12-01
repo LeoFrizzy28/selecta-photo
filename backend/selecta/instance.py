@@ -48,8 +48,19 @@ class InstanceLock:
         info = {"url": url, "port": port, "pid": os.getpid(), "version": version}
         target = self.folder / INFO_FILE
         tmp = target.with_name(f".{INFO_FILE}.{os.getpid()}.tmp")
-        tmp.write_text(json.dumps(info, indent=2) + "\n", "utf-8")
-        os.replace(tmp, target)
+        with contextlib.suppress(FileNotFoundError):
+            tmp.unlink()  # resto di un arresto brusco: O_EXCL lo vuole assente
+        # 0600 fin dalla creazione (non dipende dalla umask): solo l'utente legge l'indirizzo.
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(tmp, flags, 0o600)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(json.dumps(info, indent=2) + "\n")
+            os.replace(tmp, target)
+        except BaseException:
+            with contextlib.suppress(OSError):
+                tmp.unlink()
+            raise
 
     def release(self) -> None:
         if self._fd is None:

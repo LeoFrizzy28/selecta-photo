@@ -64,10 +64,11 @@ def check(
     log.info("Connection check: certificates: %s", certs)
     transport = transport or UrllibTransport()
     all_ok = True
-    for url in urls or DEFAULT_URLS:
+    for n, url in enumerate(urls or DEFAULT_URLS, start=1):
         target = origin(url)
         if target is None:
-            out(f"{url}: not a valid http(s) address")
+            # Mai ristampare l'indirizzo rifiutato: può contenere utente e password.
+            out(f"argument {n} is not a valid http(s) address")
             all_ok = False
             continue
         try:

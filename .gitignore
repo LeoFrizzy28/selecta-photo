@@ -33,3 +33,4 @@ Thumbs.db
 .idea/
 .vscode/
 backend/selecta/web/
+.smoke-g-*/

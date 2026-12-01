@@ -560,12 +560,21 @@ def test_apri_cartella_senza_shell_e_senza_percorsi_dalla_richiesta(sessione, mo
 
     monkeypatch.setattr(export.subprocess, "Popen", Finto)
     monkeypatch.setattr(export.sys, "platform", "linux")
+    # xdg-open cercato solo nelle voci assolute del PATH, lanciato con il percorso assoluto
+    bin_ = cartella.parent / "bin"
+    bin_.mkdir()
+    xdg = bin_ / "xdg-open"
+    xdg.write_text("#!/bin/sh\n", "utf-8")
+    xdg.chmod(0o755)
+    monkeypatch.setenv("PATH", f":.:{bin_}")
+    monkeypatch.setenv("LD_LIBRARY_PATH_ORIG", "/usr/lib/mine")
     assert client.post(f"/api/sessions/{sid}/export/open").status_code == 409  # non esiste ancora
     esporta(client, sid)
     r = client.post(f"/api/sessions/{sid}/export/open", json={"path": "/etc"})
     assert r.status_code == 200 and r.json()["opened"] is True
     (cmd, kw) = chiamate[0]
-    assert cmd == ["xdg-open", str(cartella.resolve() / SEL)] and not kw.get("shell")
+    assert cmd == [str(xdg), str(cartella.resolve() / SEL)] and not kw.get("shell")
+    assert kw["env"]["LD_LIBRARY_PATH"] == "/usr/lib/mine"  # ambiente ripulito (browser.py)
 
     # programma non disponibile: nessun 500, si restituisce il percorso
     def manca(*a, **k):

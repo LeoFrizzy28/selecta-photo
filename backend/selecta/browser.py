@@ -87,6 +87,23 @@ def clean_env(
     return out
 
 
+def absolute_path_entries(path: str | None) -> str:
+    """PATH con le sole voci assolute: una voce vuota o relativa (es. «::» o «.») farebbe
+    eseguire un file della cartella corrente."""
+    entries = (path or "").split(os.pathsep)
+    return os.pathsep.join(e for e in entries if e and os.path.isabs(e))
+
+
+def which_absolute(name: str, env: Mapping[str, str] | None = None) -> str | None:
+    """Come `shutil.which`, ma solo nelle voci assolute del PATH di `env` (o del processo) e
+    solo con un risultato assoluto. None se non si trova."""
+    path = absolute_path_entries((os.environ if env is None else env).get("PATH"))
+    if not path:
+        return None
+    found = shutil.which(name, path=path)
+    return found if found is not None and os.path.isabs(found) else None
+
+
 def _first_line(path: Path) -> str:
     with contextlib.suppress(OSError):
         for line in path.read_text("utf-8", "replace").splitlines():
@@ -99,7 +116,7 @@ def run_command(
     argv: list[str], env: dict[str, str], wait: float = WAIT_SECONDS
 ) -> tuple[bool, str]:
     """Avvia `argv` staccato dal server; (riuscito, dettaglio per il log)."""
-    exe = shutil.which(argv[0], path=env.get("PATH"))
+    exe = which_absolute(argv[0], env)
     if exe is None:
         return False, "not installed"
     with tempfile.NamedTemporaryFile(prefix="selecta-browser-", delete=False) as err:

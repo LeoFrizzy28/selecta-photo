@@ -137,7 +137,13 @@ Written only after you agree (`backend/selecta/launcher.py`). It is a standard d
 `Name=Selecta`, the icon name above, `Exec=` with the **absolute path** of the `selecta` you are
 running (the standalone executable next to `_internal`, or the pip/pipx script), and the line
 `X-Selecta-Launcher=true` that marks it as created by Selecta. The path is computed by the server
-itself, never taken from the page. The file is written through a temporary file in the same folder
+itself, never taken from the page. Selecta refuses to write the entry, and writes nothing, if
+that executable (or any folder containing it) sits in a shared temporary folder such as `/tmp`,
+`/var/tmp` or `/dev/shm` (folders with the sticky bit), belongs to another user (not you and not
+root), or can be written by your group or by other users: anyone who could replace the file would
+otherwise run their own program every time you click the menu entry. In that case move Selecta
+to your home folder (for example `~/Applications`) and try again. The file
+is written through a temporary file in the same folder
 that is then renamed, with permissions 0644; if `selecta.desktop` there is a symbolic link Selecta
 refuses and changes nothing. After writing or removing it, Selecta runs `update-desktop-database`
 on that folder and `kbuildsycoca6` (or `kbuildsycoca5`) if they are installed, so the menu updates
@@ -154,4 +160,18 @@ Selecta does not recreate it and stops asking. Selecta removes or overwrites onl
 
 Apart from this, Selecta may start programs on your computer when you ask for it: your default
 browser at start-up, your file manager with "Open folder", and a system notification if the browser
-cannot be opened.
+cannot be opened. These programs are looked up only in the absolute folders of your `PATH`
+(never in the current folder). While a browser or notification program starts, its error output
+goes to a temporary file named `selecta-browser-…` in your system's temporary folder (for example
+`/tmp`), created readable only by you; Selecta reads its first line for the log and deletes the
+file right after.
+
+## Known limitations
+
+- The local server listens only on `127.0.0.1`, but it **does not authenticate** who calls it.
+  On a computer shared with other people, another local user account can reach it while it runs:
+  they could see the previews of your session, start an AI evaluation that uses your paid API key,
+  or close the app. They can never read the key itself: no API returns it.
+- For this reason, **do not use Selecta on a shared computer** (one where other people have their
+  own user account and can log in at the same time, for example over SSH).
+- A per-instance access token is planned for a future version.

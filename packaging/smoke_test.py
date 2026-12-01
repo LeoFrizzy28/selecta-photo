@@ -32,7 +32,10 @@ F. connessione HTTPS (`selecta --check-connection`) verso un finto server su 127
 G. voce nel menu delle applicazioni: su Linux `--install-launcher` con HOME e XDG_DATA_HOME in
    una cartella temporanea scrive `applications/selecta.desktop` (struttura, Exec con il
    percorso assoluto dell'eseguibile, marcatore, permessi 0644; update-desktop-database finto
-   chiamato sulla cartella), `--uninstall-launcher` la toglie e rifiuta una voce altrui. Su
+   chiamato sulla cartella), `--uninstall-launcher` la toglie e rifiuta una voce altrui. La voce
+   si rifiuta per un eseguibile sotto /tmp (cartella con sticky bit) o in cartelle scrivibili da
+   altri: se l'eseguibile da provare sta in un posto così, prima si controlla il rifiuto, poi lo
+   si copia in una cartella sicura (fuori da /tmp, accanto al repository) e si prova da lì. Su
    Windows e macOS le due opzioni escono con «Linux only» senza scrivere nulla.
 
 Prima degli avvii (`--target`, dati dichiarati in packaging/targets.py), il valore reale deve
@@ -590,7 +593,58 @@ def _desktop_exec(value: str) -> str:
     return out
 
 
+def unsafe_location(path: Path) -> bool:
+    """Stessa regola di launcher.location_problem: sticky bit, altro proprietario o cartella
+    scrivibile da gruppo o altri, sul file risolto e su ogni cartella che lo contiene."""
+    import stat
+
+    resolved = Path(os.path.realpath(path))
+    for item in (resolved, *resolved.parents):
+        st = os.lstat(item)
+        if stat.S_ISDIR(st.st_mode) and st.st_mode & stat.S_ISVTX:
+            return True
+        if st.st_uid not in (os.getuid(), 0) or st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+            return True
+    return False
+
+
 def run_g(exe: Path, work: Path) -> None:
+    if sys.platform != "linux":
+        _run_g(exe, work)
+        return
+    # Cartella sicura fuori da /tmp (sticky): accanto al repository, 0700, tolta alla fine.
+    safe = Path(tempfile.mkdtemp(prefix=".smoke-g-", dir=ROOT))
+    try:
+        if unsafe_location(exe):
+            _expect_unsafe_refused(exe, safe)
+            bundle = safe / "Applications" / "selecta"
+            shutil.copytree(exe.parent, bundle, symlinks=True)
+            exe = bundle / exe.name
+            if unsafe_location(exe):
+                fail(f"G: no safe folder for the executable under {ROOT}")
+            print("G: executable copied to a safe folder for the launcher run", flush=True)
+        _run_g(exe, safe)
+    finally:
+        shutil.rmtree(safe, ignore_errors=True)
+
+
+def _expect_unsafe_refused(exe: Path, work: Path) -> None:
+    home, data = work / "home unsafe", work / "data-unsafe"
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("SELECTA_", "XDG_"))}
+    env.update(HOME=str(home), XDG_DATA_HOME=str(home / "share"), SELECTA_DATA_DIR=str(data))
+    out = subprocess.run(
+        [str(exe), "--install-launcher"], env=env, capture_output=True, text=True,
+        timeout=START_TIMEOUT,
+    )  # fmt: skip
+    if out.returncode == 0 or "Move Selecta to your home folder" not in out.stderr:
+        print(out.stdout, out.stderr)
+        fail("G: --install-launcher accepted an executable in an unsafe folder")
+    if (home / "share" / "applications").exists():
+        fail("G: a menu entry was written for an executable in an unsafe folder")
+    print("G: unsafe executable folder refused, nothing written", flush=True)
+
+
+def _run_g(exe: Path, work: Path) -> None:
     home = work / "home g"
     data = work / "data-g"
     fake_bin = work / "fake-bin-g"

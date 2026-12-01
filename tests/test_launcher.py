@@ -116,6 +116,8 @@ def exe(tmp_path, monkeypatch):
     path = fake_exe(tmp_path / "Apps dir" / "Selecta 1.0")
     monkeypatch.setattr(launcher, "find_executable", lambda: path)
     monkeypatch.setattr(launcher, "is_linux", lambda: True)
+    # tmp_path può stare sotto /tmp (sticky): il controllo del percorso ha i suoi test sotto.
+    monkeypatch.setattr(launcher, "location_problem", lambda p: None)
     return path
 
 
@@ -633,3 +635,178 @@ def test_selecta_desktop_dell_archivio_invariato():
 def test_variabili_isolate():
     assert os.environ["HOME"].endswith("home")
     assert launcher.applications_dir().is_relative_to(Path(os.environ["HOME"]))
+
+
+# ---------- C3b: marcatore, PATH, percorso dell'eseguibile, ordine delle operazioni ----------
+
+
+@pytest.mark.parametrize("sep", ["\u2028", "\u0085", "\x0b", "\x0c", "\x1c", "\r"])
+def test_marcatore_dopo_separatori_unicode_non_vale(sep, exe):
+    """GLib e KDE dividono le righe solo su \\n: `Comment=x<sep>X-Selecta-Launcher=true` è
+    un commento altrui, non il nostro marcatore."""
+    altrui = (
+        f"[Desktop Entry]\nType=Application\nName=Mine\nComment=x{sep}X-Selecta-Launcher=true\n"
+    )
+    assert not launcher.is_ours(altrui)
+    dest = launcher.entry_path()
+    dest.parent.mkdir(parents=True)
+    dest.write_bytes(altrui.encode("utf-8"))
+    for azione in (launcher.install, launcher.uninstall):
+        with pytest.raises(launcher.LauncherError) as err:
+            azione()
+        assert err.value.kind == "launcher_not_ours"
+    assert dest.read_bytes() == altrui.encode("utf-8")
+
+
+def test_marcatore_con_crlf_resta_nostro():
+    testo = launcher.render(Path("/opt/selecta/selecta")).replace("\n", "\r\n")
+    assert launcher.is_ours(testo)
+    assert launcher._entry_keys(testo)["Exec"] == '"/opt/selecta/selecta"'
+
+
+@pytest.mark.skipif(not LINUX, reason="solo Linux")
+def test_path_relativo_o_vuoto_ignorato(tmp_path, monkeypatch):
+    """PATH=":/usr/bin" (voce vuota = cartella corrente) e «.»: un finto programma nella cartella
+    corrente non si esegue mai; un risultato non assoluto si rifiuta."""
+    from selecta import browser, export
+
+    cwd = tmp_path / "corrente"
+    cwd.mkdir()
+    segno = tmp_path / "eseguito.txt"
+    for nome in ("update-desktop-database", "kbuildsycoca6", "kbuildsycoca5", "xdg-open", "x"):
+        f = cwd / nome
+        f.write_text(f'#!/bin/sh\necho {nome} >> "{segno}"\n', "utf-8")
+        f.chmod(0o755)
+    monkeypatch.chdir(cwd)
+    vuota = tmp_path / "vuota"
+    vuota.mkdir()
+    for path in (f":{vuota}", f"{vuota}::", f".:{vuota}", "", "relativa/bin"):
+        env = {"PATH": path}
+        assert browser.which_absolute("x", env) is None
+        assert browser.absolute_path_entries(path) in ("", str(vuota))
+        monkeypatch.setenv("PATH", path)
+        REFRESH_MENUS(tmp_path / "apps")
+        assert browser.run_command(["xdg-open", "http://127.0.0.1:1/"], env) == (
+            False,
+            "not installed",
+        )
+        assert export.open_in_file_manager(str(tmp_path)) is False
+    assert not segno.exists()
+    # un nome con «/» relativo (es. da $BROWSER) non passa nemmeno con un PATH valido
+    assert browser.which_absolute("./x", {"PATH": str(vuota)}) is None
+    assert browser.which_absolute("sh", {"PATH": "/usr/bin:/bin"}) in ("/usr/bin/sh", "/bin/sh")
+
+
+@pytest.mark.skipif(not LINUX, reason="solo Linux")
+def test_xdg_open_assoluto_e_ambiente_ripulito(tmp_path, monkeypatch):
+    from selecta import export
+
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    registro = tmp_path / "xdg.txt"
+    f = bin_ / "xdg-open"
+    f.write_text(f'#!/bin/sh\necho "$0 $1 LD=${{LD_LIBRARY_PATH:-none}}" > "{registro}"\n', "utf-8")
+    f.chmod(0o755)
+    monkeypatch.setenv("PATH", f":{bin_}")
+    monkeypatch.setenv("LD_LIBRARY_PATH", "/opt/selecta/_internal")
+    monkeypatch.setenv("LD_LIBRARY_PATH_ORIG", "/usr/lib/mine")
+    assert export.open_in_file_manager(str(tmp_path / "sel")) is True
+    fine = time.monotonic() + 10
+    while time.monotonic() < fine and not registro.exists():
+        time.sleep(0.05)
+    assert registro.read_text("utf-8").strip() == f"{f} {tmp_path / 'sel'} LD=/usr/lib/mine"
+
+
+NON_SICURO = "is inside a shared temporary folder"
+
+
+class _St:
+    def __init__(self, mode: int, uid: int = 1000) -> None:
+        self.st_mode, self.st_uid = mode, uid
+
+
+def _finto_lstat(tabella: dict[str, _St]):
+    def lstat(p):
+        return tabella[str(p)]
+
+    return lstat
+
+
+SICURO = {
+    "/": _St(stat.S_IFDIR | 0o755, 0),
+    "/home": _St(stat.S_IFDIR | 0o755, 0),
+    "/home/me": _St(stat.S_IFDIR | 0o700),
+    "/home/me/Applications": _St(stat.S_IFDIR | 0o755),
+    "/home/me/Applications/selecta": _St(stat.S_IFREG | 0o755),
+}
+
+
+def test_percorso_sicuro_accettato():
+    exe = Path("/home/me/Applications/selecta")
+    assert launcher.location_problem(exe, _finto_lstat(SICURO), uid=1000) is None
+
+
+@pytest.mark.parametrize(
+    ("voce", "st", "motivo"),
+    [
+        ("/home", _St(stat.S_IFDIR | 0o1777, 0), "shared temporary folder"),  # come /tmp
+        ("/home/me", _St(stat.S_IFDIR | 0o700, 1001), "another user"),
+        ("/home/me/Applications/selecta", _St(stat.S_IFREG | 0o755, 1001), "another user"),
+        ("/home/me/Applications", _St(stat.S_IFDIR | 0o775), "other users can write"),
+        ("/home/me/Applications", _St(stat.S_IFDIR | 0o757), "other users can write"),
+        ("/home/me/Applications/selecta", _St(stat.S_IFREG | 0o777), "other users can write"),
+    ],
+)
+def test_percorso_non_sicuro_rifiutato(voce, st, motivo):
+    exe = Path("/home/me/Applications/selecta")
+    assert motivo in launcher.location_problem(exe, _finto_lstat({**SICURO, voce: st}), uid=1000)
+
+
+@pytest.mark.skipif(not LINUX, reason="solo Linux")
+def test_percorsi_veri_sicuri_e_non(tmp_path):
+    """Sul disco vero: /usr/bin/env è sicuro; una cartella 1777 o 0777 no."""
+    assert launcher.location_problem(Path("/usr/bin/env")) is None
+    for modo in (0o1777, 0o777, 0o775):
+        cartella = tmp_path / f"m{modo:o}"
+        cartella.mkdir()
+        cartella.chmod(modo)
+        assert launcher.location_problem(fake_exe(cartella / "sub")) is not None
+
+
+@pytest.mark.skipif(not LINUX, reason="solo Linux")
+def test_install_rifiuta_percorso_non_sicuro(tmp_path, monkeypatch, capsys):
+    condivisa = tmp_path / "condivisa"
+    condivisa.mkdir()
+    condivisa.chmod(0o1777)
+    path = fake_exe(condivisa / "Selecta")
+    monkeypatch.setattr(launcher, "find_executable", lambda: path)
+    with pytest.raises(launcher.LauncherError) as err:
+        launcher.install()
+    assert err.value.kind == "launcher_unsafe_location"
+    assert "Move Selecta to your home folder" in str(err.value) and str(path) not in str(err.value)
+    assert not launcher.applications_dir().exists()
+    with pytest.raises(SystemExit) as fine:
+        cli.main(["--install-launcher"])
+    assert fine.value.code == 1
+    assert "Move Selecta to your home folder" in capsys.readouterr().err
+    assert not launcher.applications_dir().exists()
+    assert load_config().app.launcher == "unasked"
+
+
+def test_endpoint_percorso_non_sicuro_409(client, monkeypatch):
+    monkeypatch.setattr(launcher, "location_problem", lambda p: NON_SICURO)
+    r = _post(client, {"action": "install"})
+    assert r.status_code == 409 and r.json()["detail"]["error"] == "launcher_unsafe_location"
+    assert not launcher.applications_dir().exists()
+    assert load_config().app.launcher == "unasked"
+
+
+def test_avvio_non_riscrive_verso_percorso_non_sicuro(exe, monkeypatch):
+    path = launcher.install()
+    launcher.set_state("accepted")
+    vecchio = path.read_text("utf-8")
+    nuovo = fake_exe(exe.parent.parent / "Selecta 2.0")
+    monkeypatch.setattr(launcher, "find_executable", lambda: nuovo)
+    monkeypatch.setattr(launcher, "location_problem", lambda p: NON_SICURO)
+    launcher.sync_at_startup()
+    assert path.read_text("utf-8") == vecchio

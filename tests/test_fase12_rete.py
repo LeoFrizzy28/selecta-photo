@@ -282,6 +282,21 @@ def test_origine_degli_indirizzi():
     assert netcheck.origin("https://h:99999/") is None
 
 
+def test_indirizzo_rifiutato_non_ristampato(caplog):
+    """Un URL rifiutato (utente:password@, schema sbagliato) non torna sul terminale né nel log:
+    solo il numero dell'argomento."""
+    righe: list[str] = []
+    segreti = ["https://utente:segreto-123@host.example/", "ftp://altro-segreto.example/"]
+    with caplog.at_level(logging.INFO):
+        assert netcheck.check(segreti, out=righe.append) is False
+    assert righe[1:] == [
+        "argument 1 is not a valid http(s) address",
+        "argument 2 is not a valid http(s) address",
+    ]
+    testo = "\n".join(righe) + caplog.text
+    assert "segreto-123" not in testo and "utente" not in testo and "altro-segreto" not in testo
+
+
 def test_controllo_della_connessione(server_https, caplog):
     righe: list[str] = []
     caplog.set_level(logging.INFO)

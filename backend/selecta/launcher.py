@@ -24,7 +24,6 @@ from __future__ import annotations
 import contextlib
 import logging
 import os
-import shutil
 import stat
 import subprocess
 import sys
@@ -151,12 +150,21 @@ def render(executable: Path) -> str:
     )
 
 
+# Spazi che GLib (g_ascii_isspace) toglie intorno a chiavi e valori: solo ASCII.
+_ASCII_SPACE = " \t\n\r\v\f"
+
+
 def _entry_keys(text: str) -> dict[str, str]:
-    """Chiavi del gruppo [Desktop Entry] (le traduzioni `Chiave[xx]` restano separate)."""
+    """Chiavi del gruppo [Desktop Entry] (le traduzioni `Chiave[xx]` restano separate).
+
+    Le righe si dividono SOLO su «\\n» (con un «\\r» finale tolto), come GLib e KDE:
+    `str.splitlines()` spezzerebbe anche su U+2028, U+0085, VT, FF, FS..., e una voce altrui con
+    `Comment=x<U+2028>X-Selecta-Launcher=true` sembrerebbe nostra.
+    """
     out: dict[str, str] = {}
     group = None
-    for line in text.splitlines():
-        line = line.strip()
+    for raw in text.split("\n"):
+        line = raw.removesuffix("\r").strip(_ASCII_SPACE)
         if not line or line.startswith("#"):
             continue
         if line.startswith("[") and line.endswith("]"):
@@ -164,7 +172,7 @@ def _entry_keys(text: str) -> dict[str, str]:
             continue
         if group == "Desktop Entry" and "=" in line:
             key, value = line.split("=", 1)
-            out.setdefault(key.strip(), value.strip())
+            out.setdefault(key.strip(_ASCII_SPACE), value.strip(_ASCII_SPACE))
     return out
 
 
@@ -238,14 +246,13 @@ def _write_atomic(path: Path, text: str) -> None:
 
 def refresh_menus(folder: Path) -> None:
     """Aggiorna le cache dei menu, se gli strumenti ci sono. Errori e tempi scaduti ignorati."""
-    from .browser import clean_env
+    from .browser import clean_env, which_absolute
 
     env = clean_env()  # senza LD_LIBRARY_PATH dell'eseguibile PyInstaller (browser.py)
-    path = env.get("PATH")
     commands: list[list[str]] = []
-    if exe := shutil.which("update-desktop-database", path=path):
+    if exe := which_absolute("update-desktop-database", env):
         commands.append([exe, str(folder)])
-    kbuild = shutil.which("kbuildsycoca6", path=path) or shutil.which("kbuildsycoca5", path=path)
+    kbuild = which_absolute("kbuildsycoca6", env) or which_absolute("kbuildsycoca5", env)
     if kbuild:
         commands.append([kbuild])
     for argv in commands:
@@ -269,6 +276,47 @@ def _ensure_icon() -> None:
         install_icon()  # solo eseguibile Linux; un errore non ferma la voce del menu
 
 
+SAFE_LOCATION_HINT = "Move Selecta to your home folder (for example ~/Applications) and try again."
+
+
+def location_problem(path: Path, lstat=os.lstat, uid: int | None = None) -> str | None:
+    """Perché il percorso (risolto) dell'eseguibile non è sicuro per una voce del menu, o None.
+
+    Una voce del menu esegue quel file a ogni clic: se lui o una cartella che lo contiene può
+    essere sostituito da un altro utente, la voce eseguirebbe il suo programma. Si rifiuta se
+    il file o un antenato:
+    (a) è una cartella con sticky bit (/tmp, /var/tmp, /dev/shm: chiunque vi crea file);
+    (b) non appartiene all'utente o a root;
+    (c) è scrivibile dal gruppo o da altri.
+    `lstat` e `uid` si sostituiscono nei test.
+    """
+    uid = os.getuid() if uid is None else uid
+    for item in (path, *path.parents):
+        try:
+            st = lstat(item)
+        except OSError:
+            return "cannot be checked"
+        if stat.S_ISDIR(st.st_mode) and st.st_mode & stat.S_ISVTX:
+            return "is inside a shared temporary folder"
+        if st.st_uid not in (uid, 0):
+            return "is inside a folder that belongs to another user"
+        if st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+            return "is inside a folder that other users can write to"
+    return None
+
+
+def check_location(exe: Path) -> None:
+    """Errore `launcher_unsafe_location` se il percorso risolto non è sicuro (location_problem)."""
+    resolved = Path(os.path.realpath(exe))
+    reason = location_problem(resolved)
+    if reason is not None:
+        raise LauncherError(
+            "launcher_unsafe_location",
+            f"The Selecta executable {reason}, so a menu entry pointing to it would not be "
+            f"safe. {SAFE_LOCATION_HINT}",
+        )
+
+
 def install(executable: Path | None = None) -> Path:
     """Scrive (o riscrive) la voce del menu. Restituisce il percorso del file."""
     if not is_linux():
@@ -279,6 +327,7 @@ def install(executable: Path | None = None) -> Path:
             "launcher_no_executable",
             "Could not find the selecta executable in use: no menu entry was written.",
         )
+    check_location(exe)  # prima di toccare il disco
     text = render(exe)  # prima di toccare il disco: un percorso non valido non scrive nulla
     target = entry_path()
     current = read_entry(target)
@@ -399,6 +448,7 @@ def sync_at_startup() -> None:
                 return
             if _entry_keys(current).get("Exec") == exec_value(str(exe)):
                 return
+            check_location(exe)  # nuovo percorso non sicuro: la voce resta com'era
             _write_atomic(entry_path(), render(exe))
             refresh_menus(applications_dir())
             log.info("launcher updated")
