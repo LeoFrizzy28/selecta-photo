@@ -213,8 +213,9 @@ def _internal(
         return False, f"error ({exc.__class__.__name__})"
 
 
-def open_url(url: str, runner: Callable[..., tuple[bool, str]] = run_command) -> bool:
+def open_url(url: str, runner: Callable[..., tuple[bool, str]] | None = None) -> bool:
     """Apre `url` nel browser predefinito; True se una strategia è riuscita."""
+    runner = run_command if runner is None else runner  # letto qui: i test lo sostituiscono
     env = clean_env()
     for name, argv in strategies(url, env):
         if argv is not None:

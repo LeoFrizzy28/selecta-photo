@@ -46,8 +46,14 @@ reporter, if they wish.
 ## Known limitations
 
 - The local server listens only on `127.0.0.1` but **does not authenticate its callers**. On a
-  computer shared with other people, another local user can reach it while it runs: see the
-  previews of your session, start an AI evaluation that uses your paid API key, or close the app.
+  computer shared with other people, another local user can reach it while it runs and use
+  Selecta **as you, on any folder you can read**:
+  - browse your folders, create sessions and see the previews of any of your photos;
+  - export selections and write XMP files in your photo folders;
+  - delete your sessions;
+  - start an AI evaluation that uses your paid API key;
+  - add or remove the applications menu entry, or close the app.
+
   The API key itself is never exposed by any API.
 - **Do not use Selecta on shared machines** (several user accounts logged in at the same time,
   for example over SSH).

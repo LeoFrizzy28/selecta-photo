@@ -36,6 +36,7 @@ on:
       - "backend/selecta/launcher.py"
       - "backend/selecta/browser.py"
       - "backend/selecta/desktop_icon.py"
+      - "backend/selecta/icons/**"
       - "backend/selecta/netcheck.py"
       - "backend/selecta/providers/http.py"
       - "tests/tls/**"

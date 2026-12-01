@@ -393,6 +393,23 @@ def test_blocco_esclusivo_e_file_rimasto(tmp_path):
     secondo.release()
 
 
+def test_temporanei_orfani_tolti_quando_si_prende_il_blocco(tmp_path):
+    """Un `.instance.json.<pid>.tmp` di un processo morto (altro PID) sparisce al prossimo avvio;
+    gli altri file restano, e una seconda istanza senza blocco non tocca nulla."""
+    orfani = [tmp_path / f".{instance.INFO_FILE}.{pid}.tmp" for pid in (1, 424242)]
+    altri = [tmp_path / "config.toml", tmp_path / f".{instance.INFO_FILE}.x.tmp"]
+    for f in orfani + altri:
+        f.write_text("resto")
+    lock = instance.InstanceLock.acquire(tmp_path)
+    assert lock is not None
+    assert not any(f.exists() for f in orfani) and all(f.exists() for f in altri)
+    orfano = tmp_path / f".{instance.INFO_FILE}.7.tmp"
+    orfano.write_text("in scrittura")
+    assert instance.InstanceLock.acquire(tmp_path) is None
+    assert orfano.exists()
+    lock.release()
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="permessi POSIX")
 def test_instance_json_solo_per_l_utente(tmp_path):
     cartella = tmp_path / "istanza"
@@ -874,6 +891,7 @@ def _righe(registro: Path) -> list[str]:
     return registro.read_text().splitlines() if registro.exists() else []
 
 
+@pytest.mark.real_commands
 @pytest.mark.skipif(WINDOWS, reason="programmi finti in sh")
 def test_riproduzione_kde_open_e_correzione(eseguibile_finto, caplog):
     bin_, registro = eseguibile_finto
@@ -889,6 +907,7 @@ def test_riproduzione_kde_open_e_correzione(eseguibile_finto, caplog):
     assert "Browser: xdg-open succeeded (exit code 0)" in caplog.text
 
 
+@pytest.mark.real_commands
 @pytest.mark.skipif(WINDOWS, reason="programmi finti in sh")
 def test_strategie_in_ordine_con_esito_registrato(eseguibile_finto, caplog):
     bin_, registro = eseguibile_finto
@@ -904,6 +923,7 @@ def test_strategie_in_ordine_con_esito_registrato(eseguibile_finto, caplog):
     assert t.index("xdg-open failed") < t.index("gio open") < t.index("kde-open succeeded")
 
 
+@pytest.mark.real_commands
 @pytest.mark.skipif(WINDOWS, reason="programmi finti in sh")
 def test_browser_della_variabile_BROWSER(eseguibile_finto, monkeypatch):
     bin_, registro = eseguibile_finto
@@ -913,6 +933,7 @@ def test_browser_della_variabile_BROWSER(eseguibile_finto, monkeypatch):
     assert _righe(registro) == ["mio-browser --new-tab LD="]  # $1 = --new-tab, URL dopo
 
 
+@pytest.mark.real_commands
 @pytest.mark.skipif(WINDOWS, reason="programmi finti in sh")
 def test_nessuna_strategia_riesce_log_e_notifica(eseguibile_finto, caplog, tmp_path):
     bin_, registro = eseguibile_finto

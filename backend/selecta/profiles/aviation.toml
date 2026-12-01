@@ -1,4 +1,4 @@
-# Profilo incluso: aviazione e spotting. Schema: backend/selecta/profiles.py
+# Built-in profile: aviation and spotting. Schema: backend/selecta/profiles.py
 name = "Aviation / Spotting"
 description = "Aircraft in flight or on the ground: sharp airframe, clean registration, good light."
 order = 10

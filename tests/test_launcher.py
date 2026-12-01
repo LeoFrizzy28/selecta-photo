@@ -376,7 +376,9 @@ def test_aggiornamento_menu_tempo_scaduto_e_assenti(tmp_path, monkeypatch):
     bin_ = tmp_path / "bin"
     bin_.mkdir()
     lento = bin_ / "update-desktop-database"
-    lento.write_text("#!/bin/sh\nsleep 30\n", "utf-8")
+    # `exec` con percorso assoluto: con PATH=<bin_> un `sleep` nudo non si troverebbe e lo
+    # script uscirebbe subito, senza mai esercitare il timeout.
+    lento.write_text("#!/bin/sh\nexec /bin/sleep 30\n", "utf-8")
     lento.chmod(0o755)
     monkeypatch.setenv("PATH", str(bin_))
     monkeypatch.setattr(launcher, "REFRESH_TIMEOUT", 0.5)
@@ -658,12 +660,23 @@ def test_marcatore_dopo_separatori_unicode_non_vale(sep, exe):
     assert dest.read_bytes() == altrui.encode("utf-8")
 
 
+def test_chiave_ripetuta_vince_l_ultima_come_glib():
+    testo = launcher.render(Path("/opt/selecta/selecta"))
+    assert launcher.is_ours(testo)
+    assert not launcher.is_ours(testo + f"{launcher.MARKER_KEY}=false\n")
+    assert launcher._entry_keys(testo + "Exec=/altro\n")["Exec"] == "/altro"
+    assert launcher.is_ours(
+        f"[Desktop Entry]\n{launcher.MARKER_KEY}=false\n{launcher.MARKER_KEY}=true\n"
+    )
+
+
 def test_marcatore_con_crlf_resta_nostro():
     testo = launcher.render(Path("/opt/selecta/selecta")).replace("\n", "\r\n")
     assert launcher.is_ours(testo)
     assert launcher._entry_keys(testo)["Exec"] == '"/opt/selecta/selecta"'
 
 
+@pytest.mark.real_commands
 @pytest.mark.skipif(not LINUX, reason="solo Linux")
 def test_path_relativo_o_vuoto_ignorato(tmp_path, monkeypatch):
     """PATH=":/usr/bin" (voce vuota = cartella corrente) e «.»: un finto programma nella cartella
@@ -697,6 +710,7 @@ def test_path_relativo_o_vuoto_ignorato(tmp_path, monkeypatch):
     assert browser.which_absolute("sh", {"PATH": "/usr/bin:/bin"}) in ("/usr/bin/sh", "/bin/sh")
 
 
+@pytest.mark.real_commands
 @pytest.mark.skipif(not LINUX, reason="solo Linux")
 def test_xdg_open_assoluto_e_ambiente_ripulito(tmp_path, monkeypatch):
     from selecta import export
@@ -771,6 +785,66 @@ def test_percorsi_veri_sicuri_e_non(tmp_path):
         cartella.mkdir()
         cartella.chmod(modo)
         assert launcher.location_problem(fake_exe(cartella / "sub")) is not None
+
+
+def test_collegamento_senza_bit_di_modo_propri():
+    """Un collegamento (sempre 0777) non è «scrivibile da altri»: conta il proprietario."""
+    link = _St(stat.S_IFLNK | 0o777)
+    exe = Path("/home/me/Applications/selecta")
+    assert (
+        launcher.location_problem(exe, _finto_lstat({**SICURO, str(exe): link}), uid=1000) is None
+    )
+    altrui = {**SICURO, "/home/me/Applications": _St(stat.S_IFLNK | 0o777, 1001)}
+    assert "another user" in launcher.location_problem(exe, _finto_lstat(altrui), uid=1000)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="collegamenti simbolici")
+def test_controllati_percorso_risolto_e_antenati_del_percorso_non_risolto(tmp_path, monkeypatch):
+    vera = fake_exe(tmp_path / "apps")
+    link = tmp_path / "scorciatoia"
+    link.symlink_to(vera.parent, target_is_directory=True)
+    visti: list[Path] = []
+    monkeypatch.setattr(launcher, "location_problem", lambda p: visti.append(p))
+    launcher.check_location(link / "selecta")
+    assert visti == [Path(os.path.realpath(vera)), link]
+
+
+def _cartella_di_prova_sicura(tmp_path: Path) -> None:
+    if launcher.location_problem(tmp_path) is not None:
+        pytest.skip("la basetemp è in una cartella non sicura (es. /tmp): usare --basetemp")
+
+
+@pytest.mark.skipif(not LINUX, reason="solo Linux")
+def test_install_rifiuta_collegamento_in_cartella_condivisa(tmp_path, monkeypatch):
+    """Bersaglio sicuro, ma il collegamento scritto in Exec sta in una cartella 1777: un altro
+    utente potrebbe sostituirlo (come /tmp/link -> ~/Apps)."""
+    _cartella_di_prova_sicura(tmp_path)
+    vera = fake_exe(tmp_path / "apps")
+    assert launcher.location_problem(Path(os.path.realpath(vera))) is None
+    condivisa = tmp_path / "condivisa"
+    condivisa.mkdir()
+    condivisa.chmod(0o1777)
+    (condivisa / "link").symlink_to(vera.parent, target_is_directory=True)
+    path = condivisa / "link" / "selecta"
+    monkeypatch.setattr(launcher, "find_executable", lambda: path)
+    with pytest.raises(launcher.LauncherError) as err:
+        launcher.install()
+    assert err.value.kind == "launcher_unsafe_location"
+    assert not launcher.applications_dir().exists()
+
+
+@pytest.mark.skipif(not LINUX, reason="solo Linux")
+def test_install_accetta_collegamento_in_local_bin_verso_venv(tmp_path, monkeypatch):
+    """Come pipx: ~/.local/bin/selecta -> ~/.local/share/venv/bin/selecta."""
+    _cartella_di_prova_sicura(tmp_path)
+    casa = Path(os.environ["HOME"])
+    vera = fake_exe(casa / ".local" / "share" / "venvs" / "selecta" / "bin")
+    bin_ = casa / ".local" / "bin"
+    bin_.mkdir(parents=True)
+    (bin_ / "selecta").symlink_to(vera)
+    monkeypatch.setattr(launcher, "find_executable", lambda: bin_ / "selecta")
+    voce = launcher.install()
+    assert entry(voce.read_text("utf-8"))["Exec"] == launcher.exec_value(str(bin_ / "selecta"))
 
 
 @pytest.mark.skipif(not LINUX, reason="solo Linux")

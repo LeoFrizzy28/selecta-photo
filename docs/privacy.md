@@ -173,9 +173,15 @@ file right after.
 ## Known limitations
 
 - The local server listens only on `127.0.0.1`, but it **does not authenticate** who calls it.
-  On a computer shared with other people, another local user account can reach it while it runs:
-  they could see the previews of your session, start an AI evaluation that uses your paid API key,
-  or close the app. They can never read the key itself: no API returns it.
+  On a computer shared with other people, another local user account can reach it while it runs
+  and use Selecta **as you, on any folder you can read**. They could:
+  - browse your folders, create sessions and see the previews of any of your photos;
+  - export selections and write XMP files in your photo folders;
+  - delete your sessions;
+  - start an AI evaluation that uses your paid API key;
+  - add or remove the applications menu entry, or close the app.
+
+  They can never read the key itself: no API returns it.
 - For this reason, **do not use Selecta on a shared computer** (one where other people have their
   own user account and can log in at the same time, for example over SSH).
 - A per-instance access token is planned for a future version.

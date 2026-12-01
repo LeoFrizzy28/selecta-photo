@@ -42,6 +42,7 @@ class InstanceLock:
         except BaseException:
             os.close(fd)
             raise
+        _remove_orphan_temporaries(folder)
         return cls(folder, fd)
 
     def publish(self, url: str, port: int, version: str) -> None:
@@ -70,6 +71,19 @@ class InstanceLock:
         _unlock(self._fd)
         os.close(self._fd)
         self._fd = None
+
+
+_ORPHAN_TMP = re.compile(re.escape(f".{INFO_FILE}.") + r"\d+\.tmp")
+
+
+def _remove_orphan_temporaries(folder: Path) -> None:
+    """Toglie i `.instance.json.<pid>.tmp` lasciati da un processo morto tra la creazione e la
+    sostituzione. Solo con il blocco preso: nessun'altra istanza sta scrivendo."""
+    with contextlib.suppress(OSError):
+        for entry in os.scandir(folder):
+            if _ORPHAN_TMP.fullmatch(entry.name):
+                with contextlib.suppress(OSError):
+                    os.unlink(entry.path)
 
 
 def _lock(fd: int) -> bool:

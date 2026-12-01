@@ -1,4 +1,4 @@
-# Profilo incluso: urbano e street. Schema: backend/selecta/profiles.py
+# Built-in profile: urban and street. Schema: backend/selecta/profiles.py
 name = "Urban / Street"
 description = "Street and city life: decisive moment, storytelling, geometry."
 order = 40

@@ -1,4 +1,4 @@
-# Profilo incluso: ritratto. Schema: backend/selecta/profiles.py
+# Built-in profile: portrait. Schema: backend/selecta/profiles.py
 name = "Portrait"
 description = "People: sharp eyes, flattering expression, no blinks."
 order = 30

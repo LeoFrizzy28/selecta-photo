@@ -551,6 +551,7 @@ def test_anteprima_dell_operazione(sessione):
 # ---------- apri cartella ----------
 
 
+@pytest.mark.real_commands
 def test_apri_cartella_senza_shell_e_senza_percorsi_dalla_richiesta(sessione, monkeypatch):
     _, client, sid, cartella = sessione
     chiamate = []
@@ -942,7 +943,7 @@ def test_importazione_ignora_la_vecchia_cartella(app_client, tmp_path):
         assert VECCHIA not in r["path"]
 
 
-def test_esportazione_scrive_solo_nella_nuova_e_non_tocca_la_vecchia(sessione):
+def test_esportazione_scrive_solo_nella_nuova_e_non_tocca_la_vecchia(sessione, monkeypatch):
     _, client, sid, cartella = sessione
     vecchia = crea_vecchia(cartella)
     prima = stato_cartella(vecchia)
@@ -958,8 +959,11 @@ def test_esportazione_scrive_solo_nella_nuova_e_non_tocca_la_vecchia(sessione):
     assert client.post(f"/api/sessions/{sid}/xmp").status_code == 200
     assert any(p.suffix == ".xmp" for p in nuova.rglob("*"))
     assert stato_cartella(vecchia) == prima
-    # apri cartella: solo la nuova
+    # apri cartella: solo la nuova (nessun file manager vero)
+    aperte = []
+    monkeypatch.setattr(export, "open_in_file_manager", lambda p: aperte.append(p) or True)
     assert client.post(f"/api/sessions/{sid}/export/open").json()["path"].endswith(SEL)
+    assert len(aperte) == 1 and aperte[0].endswith(SEL)
 
 
 def test_eliminare_la_sessione_non_tocca_nessuna_delle_due(sessione):

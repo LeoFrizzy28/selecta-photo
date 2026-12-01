@@ -6,12 +6,31 @@ import pytest
 from fastapi.testclient import TestClient
 from platformdirs import user_data_dir
 
-from selecta import config, launcher, logging_filter
+from selecta import browser, config, export, launcher, logging_filter
 
 REAL_DATA_DIR = Path(user_data_dir(config.APP_NAME, appauthor=False)).resolve()
 # Cartella delle applicazioni e tema delle icone reali, calcolati prima di ogni fixture.
 REAL_APPLICATIONS = launcher.applications_dir().resolve()
 REFRESH_MENUS = launcher.refresh_menus  # l'originale, per i test che lo provano con un finto PATH
+
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers",
+        "real_commands: use the real export.open_in_file_manager and browser.run_command "
+        "(only with a fake PATH)",
+    )
+
+
+@pytest.fixture(autouse=True)
+def comandi_esterni_finti(request, monkeypatch):
+    """Nessun xdg-open, Dolphin o browser veri durante i test: un processo esterno partito con
+    la HOME finta resterebbe aperto e scriverebbe nella basetemp dopo la fine della suite.
+    I test che provano queste funzioni con un PATH finto usano il marker `real_commands`."""
+    if request.node.get_closest_marker("real_commands") is not None:
+        return
+    monkeypatch.setattr(export, "open_in_file_manager", lambda path: True)
+    monkeypatch.setattr(browser, "run_command", lambda argv, env, wait=None: (True, "fake"))
 
 
 @pytest.fixture(autouse=True)

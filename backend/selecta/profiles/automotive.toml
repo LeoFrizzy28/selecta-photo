@@ -1,4 +1,4 @@
-# Profilo incluso: auto e motorsport. Schema: backend/selecta/profiles.py
+# Built-in profile: cars and motorsport. Schema: backend/selecta/profiles.py
 name = "Automotive"
 description = "Cars and motorsport: sharp car, clean panning, reflections under control."
 order = 50

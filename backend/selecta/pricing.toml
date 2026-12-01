@@ -1,40 +1,40 @@
-# Tabella prezzi di Selecta (Fase 9).
+# Selecta price table.
 #
-# Prezzi in dollari per milione di token, presi dai listini ufficiali dei fornitori
-# (prezzi al 13/11/2026; verifica sulle pagine ufficiali: docs/providers-and-keys.md).
-# Per aggiornarli senza toccare il programma copia questo file in pricing.toml nella cartella
-# dati dell'utente (accanto a config.toml) e cambia lì i valori: le voci di quel file
-# sostituiscono queste, modello per modello. Un file non valido viene ignorato con un avviso.
+# Prices in US dollars per million tokens, from the providers' official price lists
+# (prices as of 2026-11-13; check the official pages: docs/providers-and-keys.md).
+# To update them without changing the program, copy this file to pricing.toml in your data
+# folder (next to config.toml) and change the values there: its entries replace these, model by
+# model. An invalid file is ignored with a warning.
 #
-# Taratura della stima ([calibration.<provider>], facoltativa anche per singolo modello):
-# - tokens_per_photo: token in input per un'anteprima da 1024 px;
-# - request_tokens: token in input fissi per richiesta oltre al testo del prompt (ruoli,
-#   involucro del messaggio); il testo del prompt si stima dalla sua lunghezza;
-# - output_tokens_per_photo e output_tokens_per_request: token della risposta JSON.
-# Valori e origine: docs/rigor-and-profiles.md, sezione «Stima dei costi».
+# Estimate calibration ([calibration.<provider>], optional, also per model):
+# - tokens_per_photo: input tokens for one 1024 px preview;
+# - request_tokens: fixed input tokens per request on top of the prompt text (roles, message
+#   envelope); the prompt text is estimated from its length;
+# - output_tokens_per_photo and output_tokens_per_request: tokens of the JSON response.
+# Values and their origin: docs/rigor-and-profiles.md, section "Cost estimate".
 
 prices_as_of = "2026-11-13"
 
 [calibration.anthropic]
-# Misurato nella prova C4 della Fase 7 (Claude Haiku 5.5, 16 foto, 2 richieste: 17.916 token
-# reali) e coerente con la formula di Anthropic (larghezza × altezza / 750: 1024×683 ≈ 932).
+# Measured with Claude Haiku 5.5 (16 photos, 2 requests: 17,916 actual tokens) and consistent
+# with Anthropic's formula (width × height / 750: 1024×683 ≈ 932).
 tokens_per_photo = 940
 request_tokens = 40
 output_tokens_per_photo = 110
 output_tokens_per_request = 120
 
 [calibration.openai]
-# Misurato nella prova C4 della Fase 9 (GPT-6 Luna, 24 foto candidate in 3 richieste): 21.693
-# token in e 3.200 out (Aviation), 21.540 in e 1.910 out (Urban), prompt compreso. Valori appena
-# sopra il reale; l'uscita varia molto (80-133 per foto) e resta sul caso più lungo.
+# Measured with GPT-6 Luna (24 candidate photos in 3 requests): 21,693 tokens in and 3,200 out
+# (Aviation), 21,540 in and 1,910 out (Urban), prompt included. Values slightly above the actual
+# ones; the output varies a lot (80-133 per photo) and follows the longest case.
 tokens_per_photo = 850
 request_tokens = 40
 output_tokens_per_photo = 120
 output_tokens_per_request = 120
 
 [calibration.gemini]
-# Gemini 2.5: tasselli da 768 px a 258 token l'uno (1024×683 ≈ 2 tasselli).
-# Non misurato: Gemini non è stato provato nella C4 della Fase 9.
+# Gemini 2.5: 768 px tiles at 258 tokens each (1024×683 ≈ 2 tiles).
+# Not measured: estimated from the provider's documentation.
 tokens_per_photo = 560
 request_tokens = 20
 output_tokens_per_photo = 110
@@ -51,7 +51,7 @@ provider = "gemini"
 id = "gemini-3.1-flash-lite"
 input = 0.25
 output = 1.50
-# Gemini 3: risoluzione media predefinita «alta» per le immagini (circa 1120 token).
+# Gemini 3: default media resolution "high" for images (about 1120 tokens).
 tokens_per_photo = 1120
 
 [[models]]

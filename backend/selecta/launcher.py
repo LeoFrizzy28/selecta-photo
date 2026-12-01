@@ -172,7 +172,7 @@ def _entry_keys(text: str) -> dict[str, str]:
             continue
         if group == "Desktop Entry" and "=" in line:
             key, value = line.split("=", 1)
-            out.setdefault(key.strip(_ASCII_SPACE), value.strip(_ASCII_SPACE))
+            out[key.strip(_ASCII_SPACE)] = value.strip(_ASCII_SPACE)  # vince l'ultima, come GLib
     return out
 
 
@@ -290,6 +290,8 @@ def location_problem(path: Path, lstat=os.lstat, uid: int | None = None) -> str 
     (a) è una cartella con sticky bit (/tmp, /var/tmp, /dev/shm: chiunque vi crea file);
     (b) non appartiene all'utente o a root;
     (c) è scrivibile dal gruppo o da altri.
+    Un collegamento simbolico non ha bit di modo propri (sempre 0777): per lui si controlla solo
+    il proprietario; conta la cartella che lo contiene, controllata come le altre.
     `lstat` e `uid` si sostituiscono nei test.
     """
     uid = os.getuid() if uid is None else uid
@@ -302,15 +304,20 @@ def location_problem(path: Path, lstat=os.lstat, uid: int | None = None) -> str 
             return "is inside a shared temporary folder"
         if st.st_uid not in (uid, 0):
             return "is inside a folder that belongs to another user"
-        if st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        if not stat.S_ISLNK(st.st_mode) and st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
             return "is inside a folder that other users can write to"
     return None
 
 
 def check_location(exe: Path) -> None:
-    """Errore `launcher_unsafe_location` se il percorso risolto non è sicuro (location_problem),
-    `launcher_bad_path` se contiene `%` (GNOME non carica la voce, anche con l'escape `%%`)."""
+    """Errore `launcher_unsafe_location` se il percorso non è sicuro (location_problem),
+    `launcher_bad_path` se contiene `%` (GNOME non carica la voce, anche con l'escape `%%`).
+
+    Si controllano il percorso risolto e gli antenati di quello NON risolto: `Exec` contiene il
+    secondo, e un collegamento dentro una cartella condivisa (es. /tmp/link -> ~/Apps) potrebbe
+    essere sostituito da un altro utente anche se il bersaglio è sicuro."""
     resolved = Path(os.path.realpath(exe))
+    lexical = Path(os.path.abspath(exe))
     if "%" in str(exe) or "%" in str(resolved):
         raise LauncherError(
             "launcher_bad_path",
@@ -318,6 +325,8 @@ def check_location(exe: Path) -> None:
             "accept in a menu entry: rename the folder without % and try again.",
         )
     reason = location_problem(resolved)
+    if reason is None and lexical.parent != lexical:
+        reason = location_problem(lexical.parent)
     if reason is not None:
         raise LauncherError(
             "launcher_unsafe_location",

@@ -1,4 +1,4 @@
-# Profilo incluso: natura e fauna selvatica. Schema: backend/selecta/profiles.py
+# Built-in profile: nature and wildlife. Schema: backend/selecta/profiles.py
 name = "Nature / Wildlife"
 description = "Animals and nature: sharp eyes, natural behaviour, clean background."
 order = 20

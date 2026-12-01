@@ -246,8 +246,12 @@ where the executable has no console).
 - **Unsigned executables:** Windows and macOS show a warning on first start (see above). Apple
   notarisation is postponed.
 - **Linux executable:** requires glibc 2.35 or later; older distributions can use pipx or Docker.
-- **No authentication:** Selecta is for one user on their own computer. Exposing it on a network
-  is not supported.
+- **No authentication:** Selecta is for one user on their own computer. While it runs, another
+  user account on the same computer can use it as you, on any folder you can read: browse your
+  folders, create sessions and see the previews of any of your photos, export and write XMP files
+  in your photo folders, delete sessions, start AI evaluations with your API key, add or remove
+  the menu entry. Do not use Selecta on a shared computer; exposing it on a network is not
+  supported ([SECURITY.md](SECURITY.md#known-limitations)).
 
 ## Documentation
 
