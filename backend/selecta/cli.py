@@ -78,8 +78,8 @@ def build_parser() -> argparse.ArgumentParser:
     launcher.add_argument(
         "--install-launcher",
         action="store_true",
-        help="Linux only: add Selecta to your applications menu "
-        "(writes ~/.local/share/applications/selecta.desktop) and exit",
+        help="Linux only: add Selecta to your applications menu (writes selecta.desktop in "
+        "your applications folder, usually ~/.local/share/applications) and exit",
     )
     launcher.add_argument(
         "--uninstall-launcher",

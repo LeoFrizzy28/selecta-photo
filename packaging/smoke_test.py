@@ -332,7 +332,7 @@ def run_c(exe: Path, work: Path) -> None:
         print("C: second launch reused the running instance and exited", flush=True)
         if sys.platform.startswith("linux"):
             theme = data.parent / f"{data.name}-xdg" / "icons" / "hicolor"
-            icon = ROOT / "packaging" / "icons"
+            icon = ROOT / "backend" / "selecta" / "icons"
             for sub, src in (("scalable/apps", "selecta.svg"), ("256x256/apps", "selecta.png")):
                 dst = theme / sub / f"io.github.leofrizzy28.selecta{Path(src).suffix}"
                 if not dst.is_file() or dst.read_bytes() != (icon / src).read_bytes():
@@ -738,7 +738,8 @@ def ico_entries(path: Path) -> list[bytes]:
 
 def check_icons(folder: Path, exe: Path, app: Path | None) -> str:
     """Logo ufficiale: .ico nell'exe, .icns nel .app, svg/png e .desktop (Linux)."""
-    icons = ROOT / "packaging" / "icons"
+    icons = ROOT / "packaging" / "icons"  # .ico e .icns
+    package_icons = ROOT / "backend" / "selecta" / "icons"  # .svg e .png: fonte unica
     if WINDOWS:
         binary = exe.read_bytes()
         missing = [
@@ -758,13 +759,13 @@ def check_icons(folder: Path, exe: Path, app: Path | None) -> str:
     else:
         for name in ("selecta.svg", "selecta.png"):
             p = folder / name
-            if not p.is_file() or p.read_bytes() != (icons / name).read_bytes():
-                fail(f"{name} missing or different from packaging/icons")
+            if not p.is_file() or p.read_bytes() != (package_icons / name).read_bytes():
+                fail(f"{name} missing or different from backend/selecta/icons")
         desktop = (folder / "selecta.desktop").read_text("utf-8")
         if "\nIcon=io.github.leofrizzy28.selecta\n" not in desktop:
             fail("selecta.desktop does not use the installed icon name")
     print("Icon ok", flush=True)
-    return hashlib.sha256((icons / "selecta.svg").read_bytes()).hexdigest()
+    return hashlib.sha256((package_icons / "selecta.svg").read_bytes()).hexdigest()
 
 
 def check_declared(folder: Path, exe: Path, target: str, version: str) -> dict:

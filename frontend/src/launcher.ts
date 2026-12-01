@@ -1,10 +1,11 @@
 // Voce di Selecta nel menu delle applicazioni (solo Linux, launcher.py sul server).
 // Logica senza React, provata in launcher.test.ts.
 import type { LauncherAction, LauncherStatus } from './api.ts'
+import { TEXTS } from './texts.ts'
 
 export type LauncherChoice = 'add' | 'later'
 
-// «Add to menu» scrive la voce; «Not now» salva "declined" e l'avviso non ricompare.
+// «Add to menu» scrive la voce; «No thanks» salva "declined" e l'avviso non ricompare.
 export const ACTION_FOR: Record<LauncherChoice, LauncherAction> = { add: 'install', later: 'decline' }
 
 type Send = (action: LauncherAction) => Promise<{ launcher: LauncherStatus }>
@@ -26,6 +27,11 @@ export class LauncherOffer {
 }
 
 export const launcherOffer = new LauncherOffer()
+
+// Messaggio per un errore della voce del menu: quello del tipo dichiarato dal server, se noto.
+export function launcherErrorText(kind: string | null | undefined, fallback: string): string {
+  return (kind != null && TEXTS.app.launcherErrors[kind]) || fallback
+}
 
 // Testo con `comandi` tra apici inversi: parti dispari = codice.
 export function codeParts(text: string): { text: string; code: boolean }[] {

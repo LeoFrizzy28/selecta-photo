@@ -810,3 +810,56 @@ def test_avvio_non_riscrive_verso_percorso_non_sicuro(exe, monkeypatch):
     monkeypatch.setattr(launcher, "location_problem", lambda p: NON_SICURO)
     launcher.sync_at_startup()
     assert path.read_text("utf-8") == vecchio
+
+
+def test_percorso_con_percento_rifiutato(tmp_path, monkeypatch, capsys):
+    path = fake_exe(tmp_path / "100% sure")
+    monkeypatch.setattr(launcher, "find_executable", lambda: path)
+    monkeypatch.setattr(launcher, "is_linux", lambda: True)
+    monkeypatch.setattr(launcher, "location_problem", lambda p: None)
+    with pytest.raises(launcher.LauncherError) as err:
+        launcher.install()
+    assert err.value.kind == "launcher_bad_path"
+    assert "rename the folder without %" in str(err.value)
+    assert not launcher.applications_dir().exists()
+    with pytest.raises(SystemExit) as fine:
+        cli.main(["--install-launcher"])
+    assert fine.value.code == 1 and "without %" in capsys.readouterr().err
+    assert not launcher.applications_dir().exists()
+    assert not (tmp_path / "home" / ".local" / "share" / "icons").exists()  # nemmeno l'icona
+
+
+def test_config_rotto_nessuna_voce_scritta(exe, cartella_dati, capsys):
+    save_config(load_config())
+    (cartella_dati / "config.toml").write_text("[app\nlauncher = ", "utf-8")
+    from selecta.config import ConfigError
+
+    with pytest.raises(ConfigError):
+        launcher.apply_action("install")
+    assert not launcher.entry_path().exists()
+    with pytest.raises(SystemExit) as fine:
+        cli.main(["--install-launcher"])
+    assert fine.value.code == 1
+    assert not launcher.entry_path().exists()
+    assert "not valid TOML" in capsys.readouterr().err
+
+
+def test_endpoint_config_rotto_nessuna_voce(client, cartella_dati):
+    (cartella_dati / "config.toml").write_text("[app\nlauncher = ", "utf-8")
+    r = _post(client, {"action": "install"})
+    assert r.status_code == 409 and r.json()["detail"]["error"] == "config_invalid"
+    assert not launcher.entry_path().exists()
+
+
+@pytest.mark.skipif(not LINUX, reason="solo Linux")
+def test_icone_dal_pacchetto_con_la_voce(exe, tmp_path, monkeypatch):
+    """pip/pipx (non eseguibile): le icone del pacchetto arrivano nel tema solo con la voce."""
+    monkeypatch.delattr(sys, "frozen", raising=False)
+    tema = tmp_path / "home" / ".local" / "share" / "icons" / "hicolor"
+    assert not tema.exists()
+    launcher.install()
+    svg = tema / "scalable" / "apps" / "io.github.leofrizzy28.selecta.svg"
+    png = tema / "256x256" / "apps" / "io.github.leofrizzy28.selecta.png"
+    sorgente = Path(__file__).parents[1] / "backend" / "selecta" / "icons"
+    assert svg.read_bytes() == (sorgente / "selecta.svg").read_bytes()
+    assert png.read_bytes() == (sorgente / "selecta.png").read_bytes()

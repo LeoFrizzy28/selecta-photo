@@ -663,7 +663,7 @@ def test_file_desktop_linux():
         check=True,
     )
     assert out.stdout.strip() == "/opt/x/selecta-1.0/selecta"
-    assert (ROOT / "packaging" / "icons" / "selecta.svg").is_file()
+    assert (ROOT / "backend" / "selecta" / "icons" / "selecta.svg").is_file()
 
 
 # ---------- Packaging e CI ----------
@@ -952,13 +952,14 @@ def test_indirizzo_locale_mai_oscurato(riga):
 
 # ---------- Icone dal logo ufficiale ----------
 
-ICONE = ROOT / "packaging" / "icons"
+ICONE = ROOT / "packaging" / "icons"  # .ico e .icns degli eseguibili
+ICONE_PACCHETTO = ROOT / "backend" / "selecta" / "icons"  # .svg e .png: fonte unica
 
 
 def test_icone_generate_dal_logo():
     from PIL import Image
 
-    svg = (ICONE / "selecta.svg").read_text("utf-8")
+    svg = (ICONE_PACCHETTO / "selecta.svg").read_text("utf-8")
     assert 'viewBox="0 0 1254 1254"' in svg and 'fill="#000000"' in svg  # logo-dark.svg
     ico = Image.open(ICONE / "selecta.ico")
     assert sorted(ico.info["sizes"]) == [(s, s) for s in (16, 24, 32, 48, 64, 128, 256)]
@@ -971,8 +972,11 @@ def test_icone_generate_dal_logo():
         (512, 512),
     }
     assert any(s == (512, 512, 2) for s in icns.info["sizes"])  # 1024 px (512@2x)
-    assert Image.open(ICONE / "selecta.png").size == (256, 256)
+    assert Image.open(ICONE_PACCHETTO / "selecta.png").size == (256, 256)
     assert not (ROOT / "packaging" / "linux" / "selecta.svg").exists()  # vecchia S sostituita
+    # una sola fonte per svg e png: nessuna copia in packaging/icons
+    assert sorted(p.name for p in ICONE.iterdir()) == ["selecta.icns", "selecta.ico"]
+    assert sorted(p.name for p in ICONE_PACCHETTO.iterdir()) == ["selecta.png", "selecta.svg"]
 
 
 def test_spec_e_archivi_usano_le_icone():
@@ -982,7 +986,9 @@ def test_spec_e_archivi_usano_le_icone():
         and 'os.path.join(ICONS, "selecta.icns")' in spec
     )
     rel = (ROOT / ".github" / "workflows" / "release.yml").read_text("utf-8")
-    assert "install -m 644 packaging/icons/selecta.png dist/selecta/selecta.png" in rel
+    for nome in ("selecta.svg", "selecta.png"):
+        assert f"install -m 644 backend/selecta/icons/{nome} dist/selecta/{nome}" in rel
+    assert "packaging/icons/selecta.svg" not in rel and "packaging/icons/selecta.png" not in rel
     sys.path.insert(0, str(ROOT / "packaging"))
     import prepare_release
 
@@ -1000,7 +1006,7 @@ def test_icona_nel_tema_dell_utente(tmp_path, monkeypatch):
     app = tmp_path / "selecta-1.0-linux-x64"
     app.mkdir()
     for nome in ("selecta.svg", "selecta.png"):
-        (app / nome).write_bytes((ICONE / nome).read_bytes())
+        (app / nome).write_bytes((ICONE_PACCHETTO / nome).read_bytes())
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
     monkeypatch.setattr(sys, "platform", "linux")
     assert desktop_icon.install(app) == []  # non è l'eseguibile: nulla
@@ -1015,3 +1021,23 @@ def test_icona_nel_tema_dell_utente(tmp_path, monkeypatch):
     (app / "selecta.png").unlink()  # file mancante: nessun errore, l'avvio continua
     (tema / "256x256" / "apps" / "io.github.leofrizzy28.selecta.png").unlink()
     assert desktop_icon.install(app) == []
+
+
+def test_icona_pip_solo_con_consenso(tmp_path, monkeypatch):
+    """pip/pipx: nessuna icona all'avvio; con il consenso (voce del menu) dal pacchetto."""
+    from selecta import desktop_icon
+
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.delattr(sys, "frozen", raising=False)
+    assert desktop_icon.packaged_icons_dir() == ICONE_PACCHETTO
+    assert desktop_icon.install() == []  # avvio normale: nulla
+    assert not (tmp_path / "xdg").exists()
+    scritti = desktop_icon.install(with_consent=True)
+    tema = tmp_path / "xdg" / "icons" / "hicolor"
+    assert scritti == [
+        tema / "scalable" / "apps" / "io.github.leofrizzy28.selecta.svg",
+        tema / "256x256" / "apps" / "io.github.leofrizzy28.selecta.png",
+    ]
+    for dst, nome in zip(scritti, ("selecta.svg", "selecta.png"), strict=True):
+        assert dst.read_bytes() == (ICONE_PACCHETTO / nome).read_bytes()

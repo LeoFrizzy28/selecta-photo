@@ -101,12 +101,13 @@ _LAUNCHER_CONFLICTS = (
     "launcher_not_ours",
     "launcher_symlink",
     "launcher_unsafe_location",
+    "launcher_bad_path",
 )
 
 
 @router.post("/launcher")
 def launcher_action(body: LauncherBody, request: Request) -> dict:
-    """`install` (scrive la voce), `decline` («Not now») o `remove` (Settings). Il percorso
+    """`install` (scrive la voce), `decline` («No thanks») o `remove` (Settings). Il percorso
     dell'eseguibile lo calcola il server; la risposta non contiene percorsi."""
     if body.action not in launcher.ACTIONS:
         raise HTTPException(status_code=400, detail={"error": "unknown_action"})

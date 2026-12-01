@@ -119,4 +119,4 @@ known-first-party = ["selecta"]
 # `web/` è il frontend compilato, copiato da frontend/dist prima della build
 # (scripts/build_frontend.py); non sta nel repository.
 [tool.setuptools.package-data]
-selecta = ["pricing.toml", "profiles/*.toml", "web/**/*"]
+selecta = ["pricing.toml", "profiles/*.toml", "icons/*.svg", "icons/*.png", "web/**/*"]

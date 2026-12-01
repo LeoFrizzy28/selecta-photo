@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api.ts'
 import type { Catalog, CloudProvider, ConfigStatus, LauncherStatus, LearningStatus, ProviderId } from '../api.ts'
 import { isLoopbackUrl, useConfig } from '../components/ConfigContext.tsx'
+import { launcherErrorText } from '../launcher.ts'
 import { TEXTS } from '../texts.ts'
 
 const T = TEXTS.settings
@@ -551,7 +552,7 @@ function LauncherRow() {
     try {
       setLauncher((await api.launcher(added ? 'remove' : 'install')).launcher)
     } catch (e) {
-      setError(e instanceof ApiError && e.kind === 'launcher_not_ours' ? T.launcher.notOurs : T.launcher.error)
+      setError(launcherErrorText(e instanceof ApiError ? e.kind : undefined, T.launcher.error))
     } finally {
       setBusy(false)
     }

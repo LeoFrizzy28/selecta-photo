@@ -7,7 +7,8 @@ esserci, direttamente, i quattro archivi `selecta-<versione>-<sistema>.zip|.tar.
 `build-<sistema>.json`. Lo script:
 1. si ferma se manca un archivio o un report, o se ci sono archivi in più;
 2. controlla che ogni archivio contenga LICENSE.txt, THIRD_PARTY_LICENSES.txt e i file per
-   l'avvio con doppio clic (Selecta.app su macOS, selecta.desktop e icona su Linux), con i
+   l'avvio con doppio clic (Selecta.app su macOS, selecta.desktop e icone su Linux, identiche a
+   backend/selecta/icons), con i
    permessi di esecuzione conservati negli archivi tar;
 3. scarica i sorgenti di LibRaw (SHA-256 verificati), salvo `--no-fetch`;
 4. scrive SHA256SUMS (archivi e sorgenti) e note.md (note di rilascio);
@@ -42,6 +43,10 @@ LAUNCH_FILES = {
     ),
     "linux": ("selecta", "selecta.desktop", "selecta.svg", "selecta.png"),
 }
+# Icone Linux: una sola fonte nel repository (anche per la wheel); quelle dell'archivio devono
+# essere identiche.
+ICON_SOURCE = Path(__file__).resolve().parents[1] / "backend" / "selecta" / "icons"
+LINUX_ICONS = ("selecta.svg", "selecta.png")
 EXECUTABLE = {
     "windows": (),
     "macos": ("Selecta.app/Contents/MacOS/selecta",),
@@ -90,6 +95,16 @@ def check_licenses(archives: dict[str, Path], version: str) -> None:
             mode = entries[f"{top}/{name}"]
             if mode is not None and not mode & 0o111:
                 raise SystemExit(f"{name} is not executable in {path.name}")
+        if system == "linux":
+            check_linux_icons(path, top)
+
+
+def check_linux_icons(path: Path, top: str) -> None:
+    with tarfile.open(path, "r:gz") as t:
+        for name in LINUX_ICONS:
+            member = t.extractfile(f"{top}/{name}")
+            if member is None or member.read() != (ICON_SOURCE / name).read_bytes():
+                raise SystemExit(f"{name} in {path.name} differs from backend/selecta/icons")
 
 
 def sha256sums(files: list[Path], folder: Path) -> Path:

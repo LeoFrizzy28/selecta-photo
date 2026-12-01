@@ -41,11 +41,18 @@ export const TEXTS = {
     // Voce nel menu delle applicazioni (solo Linux). Tra `…` il comando, mostrato come codice.
     launcherTitle: 'Add Selecta to your applications menu?',
     launcherBody:
-      'Selecta opens in your browser. Adding it to the menu lets you start it and pin it to your taskbar like any other app. This writes one small file to ~/.local/share/applications; you can remove it any time with `selecta --uninstall-launcher`.',
+      'Selecta opens in your browser. Adding it to the menu lets you start it and pin it to your taskbar like any other app. This writes one small file to your applications folder (usually ~/.local/share/applications); you can remove it any time with `selecta --uninstall-launcher`. You can add it later in Settings → Applications menu.',
     launcherAdd: 'Add to menu',
-    launcherLater: 'Not now',
+    launcherLater: 'No thanks',
     launcherAdding: 'Adding…',
     launcherError: 'Could not add Selecta to the menu. You can try again from Settings.',
+    // Errori della voce del menu dichiarati dal server (launcher.py), per tipo.
+    launcherErrors: {
+      launcher_not_ours: 'An entry named selecta.desktop that Selecta did not create is in the way: remove it by hand.',
+      launcher_unsafe_location:
+        'Selecta is in a folder that other users can change (for example /tmp), so a menu entry would not be safe. Move Selecta to your home folder (for example ~/Applications) and try again.',
+      launcher_bad_path: 'The path of the Selecta folder contains a % sign, which some desktops do not accept: rename the folder without % and try again.',
+    } as Record<string, string>,
   },
   sessions: {
     emptyTitle: 'No sessions yet',
@@ -136,7 +143,7 @@ export const TEXTS = {
     // Fase 11: motivi dei file saltati (codici del backend) e avvisi che non tolgono foto.
     reasons: {
       raw_unsupported:
-        'RAW files need the optional RAW support. Install it with: pip install "selecta-photo[raw]" (or pip install -e ".[raw]" from the source folder), then import again.',
+        'RAW files need the optional RAW support. Install it with: pipx install --force "selecta-photo[raw]" (or pip install "selecta-photo[raw]" in your virtual environment), then import again.',
       raw_preview_unavailable: 'Preview unavailable: the RAW file could not be read in time or stopped the reader.',
       raw_unreadable: 'Not a readable RAW file (damaged, truncated or wrong extension).',
       raw_too_large: 'RAW file or embedded preview too large (see [raw] in config.toml).',
@@ -572,7 +579,6 @@ export const TEXTS = {
       add: 'Add',
       remove: 'Remove',
       error: 'Could not change the applications menu entry.',
-      notOurs: 'An entry named selecta.desktop that Selecta did not create is in the way: remove it by hand.',
     },
     saveError: 'Could not save the setting.',
     learning: {

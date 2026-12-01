@@ -18,8 +18,10 @@ import platform
 import sys
 
 WINDOWED = sys.platform in ("win32", "darwin")
-# Logo ufficiale (packaging/icons, generato da scripts/genera_icone.py): .ico nell'eseguibile
-# Windows, .icns in Selecta.app. Linux: selecta.svg/.png accanto all'eseguibile (workflow).
+# Logo ufficiale (generato da scripts/genera_icone.py): .ico nell'eseguibile Windows e .icns in
+# Selecta.app da packaging/icons. Linux: selecta.svg/.png hanno una sola fonte,
+# backend/selecta/icons (dati del pacchetto, anche nella wheel), copiata accanto all'eseguibile
+# dal workflow.
 ICONS = os.path.join(SPECPATH, "icons")  # noqa: F821 - definita da PyInstaller
 
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata

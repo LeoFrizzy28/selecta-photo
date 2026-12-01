@@ -568,7 +568,8 @@ def test_messaggio_raw_non_supportati_nel_file_dei_testi():
         "raw_not_paired",
     ):
         assert f"{codice}:" in testi, codice
-    assert 'pip install "selecta-photo[raw]"' in testi
+    assert 'pipx install --force "selecta-photo[raw]"' in testi
+    assert 'pip install "selecta-photo[raw]" in your virtual environment' in testi
 
 
 # ---------- coppie RAW+JPEG ----------

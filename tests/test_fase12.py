@@ -977,7 +977,12 @@ def test_un_tag_rc_non_arriva_su_pypi():
 
 
 def _archivio_finto(
-    cartella: Path, versione: str, target: str, licenze: bool = True, eseguibile: bool = True
+    cartella: Path,
+    versione: str,
+    target: str,
+    licenze: bool = True,
+    eseguibile: bool = True,
+    icone: bool = True,
 ) -> None:
     import io
     import tarfile
@@ -996,10 +1001,16 @@ def _archivio_finto(
         da_eseguire = {f"{top}/{n}" for n in prepare_release.EXECUTABLE[sistema]}
         with tarfile.open(cartella / f"{top}.tar.gz", "w:gz") as t:
             for n in nomi:
+                nome = n.rsplit("/", 1)[1]
+                dati = (
+                    (prepare_release.ICON_SOURCE / nome).read_bytes()
+                    if sistema == "linux" and nome in prepare_release.LINUX_ICONS and icone
+                    else b"x"
+                )
                 info = tarfile.TarInfo(n)
-                info.size = 1
+                info.size = len(dati)
                 info.mode = 0o755 if eseguibile and n in da_eseguire else 0o644
-                t.addfile(info, io.BytesIO(b"x"))
+                t.addfile(info, io.BytesIO(dati))
     rep = {
         "target": target,
         "python": targets.TARGETS[target]["python"],
@@ -1036,6 +1047,11 @@ def test_preparazione_della_release_senza_rete(tmp_path):
         with pytest.raises(SystemExit, match="not executable"):
             prepare_release.prepare(tmp_path, "1.0.0rc1", fetch=False)
         _archivio_finto(tmp_path, "1.0.0rc1", t)
+    # icone Linux diverse dalla fonte unica (backend/selecta/icons): si ferma
+    _archivio_finto(tmp_path, "1.0.0rc1", "linux-x64", icone=False)
+    with pytest.raises(SystemExit, match="differs from backend/selecta/icons"):
+        prepare_release.prepare(tmp_path, "1.0.0rc1", fetch=False)
+    _archivio_finto(tmp_path, "1.0.0rc1", "linux-x64")
     (tmp_path / "selecta-0.9.0-linux-x64.tar.gz").write_bytes(b"x")
     with pytest.raises(SystemExit):
         prepare_release.prepare(tmp_path, "1.0.0rc1", fetch=False)

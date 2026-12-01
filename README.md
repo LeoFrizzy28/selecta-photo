@@ -90,11 +90,15 @@ Double-clicking `selecta.desktop` inside the extracted folder works, but KDE ask
 every time and Selecta does not appear in the application menu, so you cannot pin it to the
 taskbar. On the first start on Linux, Selecta asks **"Add Selecta to your applications menu?"**:
 
-- **Add to menu** writes one file, `~/.local/share/applications/selecta.desktop`, that starts
-  Selecta from its current absolute path. From then on Selecta is in the menu and in the launcher
-  search (KRunner, GNOME Activities), starts without confirmation and can be pinned to the
-  taskbar.
-- **Not now** saves your answer and the question does not come back.
+- **Add to menu** writes one file, `selecta.desktop` in your applications folder (usually
+  `~/.local/share/applications`), that starts Selecta from its current absolute path. From then
+  on Selecta is in the menu and in the launcher search (KRunner, GNOME Activities), starts
+  without confirmation and can be pinned to the taskbar.
+- **No thanks** saves your answer and the question does not come back. You can add it later in
+  **Settings → Applications menu**.
+
+With pip/pipx, adding the entry also copies the Selecta icon from the package into your icon theme
+(`~/.local/share/icons/hicolor`); the standalone executable does that at every start.
 
 You can change your mind in **Settings → General → Applications menu** (Add / Remove), or from a
 terminal:
@@ -107,7 +111,8 @@ selecta --uninstall-launcher   # remove
 **Extract Selecta in a folder of your home** (for example `~/Applications`), not in `/tmp`: the
 menu entry is refused if the executable sits in `/tmp`, `/var/tmp`, `/dev/shm` or in any folder
 that belongs to another user or that other users can write to, because whoever could replace the
-file would run their own program when you click the entry.
+file would run their own program when you click the entry. A folder path containing `%` is also
+refused (some desktops do not load such an entry): rename the folder without `%`.
 
 Selecta removes only an entry it created itself (it carries the line `X-Selecta-Launcher=true`);
 an entry you wrote by hand is never overwritten or deleted. If you move the extracted folder or

@@ -1,7 +1,7 @@
 import { AppWindow } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { api } from '../api.ts'
-import { codeParts, launcherOffer } from '../launcher.ts'
+import { api, ApiError } from '../api.ts'
+import { codeParts, launcherErrorText, launcherOffer } from '../launcher.ts'
 import type { LauncherChoice } from '../launcher.ts'
 import { TEXTS } from '../texts.ts'
 import { useConfig } from './ConfigContext.tsx'
@@ -14,7 +14,7 @@ export default function LauncherPrompt() {
   const { status, welcomeOpen } = useConfig()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const later = useRef<HTMLButtonElement>(null)
   const loaded = status !== null
 
@@ -40,13 +40,13 @@ export default function LauncherPrompt() {
 
   const choose = async (choice: LauncherChoice) => {
     setBusy(true)
-    setError(false)
+    setError(null)
     try {
       await launcherOffer.answer(choice, api.launcher)
       setOpen(false)
-    } catch {
+    } catch (e) {
       if (choice === 'later') setOpen(false) // la domanda tornerà al prossimo avvio
-      else setError(true)
+      else setError(launcherErrorText(e instanceof ApiError ? e.kind : undefined, T.launcherError))
     } finally {
       setBusy(false)
     }
@@ -79,7 +79,7 @@ export default function LauncherPrompt() {
         </p>
         {error && (
           <p className="text-xs text-red" role="alert">
-            {T.launcherError}
+            {error}
           </p>
         )}
         <div className="flex justify-end gap-2">

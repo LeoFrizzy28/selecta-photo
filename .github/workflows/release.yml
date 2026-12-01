@@ -130,8 +130,8 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           install -m 755 packaging/linux/selecta.desktop dist/selecta/selecta.desktop
-          install -m 644 packaging/icons/selecta.svg dist/selecta/selecta.svg
-          install -m 644 packaging/icons/selecta.png dist/selecta/selecta.png
+          install -m 644 backend/selecta/icons/selecta.svg dist/selecta/selecta.svg
+          install -m 644 backend/selecta/icons/selecta.png dist/selecta/selecta.png
       # Versione di Python, macOS minimo / glibc, assenza di librerie GPL, licenze e copertura di
       # ogni libreria: il valore reale deve coincidere con quello dichiarato (packaging/targets.py).
       # Anche l'avvio senza argomenti (doppio clic) con SELECTA_NO_BROWSER=1: nessun browser si

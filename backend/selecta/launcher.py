@@ -270,10 +270,12 @@ def refresh_menus(folder: Path) -> None:
 
 
 def _ensure_icon() -> None:
+    """Icone nel tema dell'utente. Solo dentro `install()`, cioè con il consenso: anche per
+    pip/pipx, dove le icone stanno nel pacchetto (`desktop_icon.packaged_icons_dir`)."""
     from .desktop_icon import install as install_icon
 
     with contextlib.suppress(Exception):
-        install_icon()  # solo eseguibile Linux; un errore non ferma la voce del menu
+        install_icon(with_consent=True)  # un errore non ferma la voce del menu
 
 
 SAFE_LOCATION_HINT = "Move Selecta to your home folder (for example ~/Applications) and try again."
@@ -306,8 +308,15 @@ def location_problem(path: Path, lstat=os.lstat, uid: int | None = None) -> str 
 
 
 def check_location(exe: Path) -> None:
-    """Errore `launcher_unsafe_location` se il percorso risolto non è sicuro (location_problem)."""
+    """Errore `launcher_unsafe_location` se il percorso risolto non è sicuro (location_problem),
+    `launcher_bad_path` se contiene `%` (GNOME non carica la voce, anche con l'escape `%%`)."""
     resolved = Path(os.path.realpath(exe))
+    if "%" in str(exe) or "%" in str(resolved):
+        raise LauncherError(
+            "launcher_bad_path",
+            "The path of the Selecta executable contains a % sign, which some desktops do not "
+            "accept in a menu entry: rename the folder without % and try again.",
+        )
     reason = location_problem(resolved)
     if reason is not None:
         raise LauncherError(
@@ -406,8 +415,11 @@ def status(desktop_host: bool, state: str) -> dict:
 
 def apply_action(action: str) -> str:
     """Azione dalla pagina (nessun dato del client oltre al nome). Restituisce il nuovo stato."""
+    from .config import load_config
+
     with _LOCK:
         if action == "install":
+            load_config()  # prima di scrivere: un config.toml rotto non lascia una voce orfana
             install()
             set_state("accepted")
             return "accepted"
@@ -462,6 +474,13 @@ def sync_at_startup() -> None:
 def cli_install() -> int:
     if not is_linux():
         print("--install-launcher is Linux only: nothing was written.", file=sys.stderr)
+        return 1
+    from .config import ConfigError, load_config
+
+    try:
+        load_config()  # prima di scrivere: un config.toml rotto non lascia una voce orfana
+    except ConfigError as exc:
+        print(f"Selecta was not added to the applications menu: {exc}", file=sys.stderr)
         return 1
     try:
         with _LOCK:

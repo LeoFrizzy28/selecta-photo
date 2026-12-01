@@ -341,10 +341,14 @@ Archive contents for double-click start: Windows `selecta.exe` (no console) with
 macOS **only `Selecta.app`** with `LICENSE.txt` and `THIRD_PARTY_LICENSES.txt` next to it
 (outside the bundle); Linux `selecta`, `_internal`, `selecta.desktop` (executable), `selecta.svg`
 and `selecta.png`. The tar archives keep permissions and symbolic links; `prepare_release.py`
-stops if one of these files is missing (including the `.app` icon) or if the executable of the
-`.app`, `selecta` or `selecta.desktop` has lost its execute permission.
+stops if one of these files is missing (including the `.app` icon), if the executable of the
+`.app`, `selecta` or `selecta.desktop` has lost its execute permission, or if the Linux
+`selecta.svg`/`selecta.png` differ from `backend/selecta/icons`.
 
-**Icons** (`packaging/icons/`). Source: `selecta.svg`, an exact copy of the official logo
+**Icons.** `selecta.svg` and `selecta.png` live in `backend/selecta/icons/`, their single source
+in the repository: they are package data, so they are also in the wheel (pip/pipx), and the release
+workflow copies them next to the Linux executable. `selecta.ico` and `selecta.icns`, used only by
+the executables, live in `packaging/icons/`. Source: `selecta.svg`, an exact copy of the official logo
 `logo-dark.svg` (white S on a black square, vector 1254×1254). The sizes are rasterised from the
 vector with `scripts/genera_icone.py` (a build-only tool: ImageMagick + Pillow, already a
 dependency), and the generated files are in the repository, so CI does not depend on ImageMagick:
@@ -353,7 +357,7 @@ dependency), and the generated files are in the repository, so CI does not depen
 | --- | --- | --- |
 | `selecta.ico` | icon of `selecta.exe` (`icon` option of the spec) | 16, 24, 32, 48, 64, 128, 256 px |
 | `selecta.icns` | icon of `Selecta.app` (`CFBundleIconFile`) | 16–1024 px |
-| `selecta.svg`, `selecta.png` | Linux, next to `selecta.desktop` | vector; 256 px |
+| `selecta.svg`, `selecta.png` | Linux: next to `selecta.desktop` in the archive, and in the wheel | vector; 256 px |
 
 Linux: in a `.desktop` file outside a theme, `Icon=` needs an absolute path, unknown before
 extraction. The `.desktop` therefore uses the name `io.github.leofrizzy28.selecta` and the
@@ -361,7 +365,10 @@ executable, at every start, copies `selecta.svg` and `selecta.png` into the user
 (`$XDG_DATA_HOME/icons/hicolor/{scalable,256x256}/apps/`, usually `~/.local/share/icons`), only if
 they are missing or different (`backend/selecta/desktop_icon.py`; see
 [privacy.md](privacy.md#what-selecta-writes-and-where)). Before the first start the file manager
-shows the generic icon; from the first start on, the logo. No command needed. The smoke test
+shows the generic icon; from the first start on, the logo. No command needed. With pip/pipx
+nothing is copied at start-up: the same two files are copied from the installed package into the
+icon theme only when you add Selecta to the applications menu (Add to menu, Settings or
+`selecta --install-launcher`), just before the menu entry is written. The smoke test
 checks the icon embedded in `selecta.exe` (every image of the `.ico`), the `.app` icon (equal to
 `selecta.icns`) and, on Linux, the files next to the executable and the copy in the theme; the
 SHA-256 of the logo is in the build summary (`icon_sha256`). PyInstaller does not cross-compile:

@@ -6,6 +6,10 @@ percorso assoluto (sconosciuto prima dell'estrazione) oppure un nome del tema di
 copia il logo dell'archivio nel tema dell'utente (`$XDG_DATA_HOME/icons/hicolor`, di solito
 `~/.local/share/icons/hicolor`): dal primo avvio in poi Dolphin, GNOME e i menu mostrano il
 logo, senza comandi. Si scrive solo se il file manca o è diverso; un errore non ferma l'avvio.
+
+Le icone hanno una sola fonte nel repository, `backend/selecta/icons` (dati del pacchetto: sono
+anche nella wheel). Con pip/pipx non si copiano all'avvio: solo quando l'utente aggiunge Selecta
+al menu (`launcher.install`, con consenso: `with_consent=True`), prendendole dal pacchetto.
 """
 
 from __future__ import annotations
@@ -27,11 +31,25 @@ def _data_home() -> Path:
     return Path(value) if os.path.isabs(value) else Path.home() / ".local" / "share"
 
 
-def install(app_dir: Path | None = None) -> list[Path]:
-    """Copia le icone nel tema dell'utente (solo eseguibile Linux); restituisce i file scritti."""
-    if sys.platform != "linux" or not getattr(sys, "frozen", False):
+def packaged_icons_dir() -> Path:
+    """Cartella delle icone dentro il pacchetto `selecta` (pip/pipx e sorgenti)."""
+    return Path(__file__).resolve().parent / "icons"
+
+
+def install(app_dir: Path | None = None, with_consent: bool = False) -> list[Path]:
+    """Copia le icone nel tema dell'utente; restituisce i file scritti. Solo Linux.
+
+    - eseguibile PyInstaller: a ogni avvio, dalle icone accanto al binario;
+    - pip/pipx: solo con `with_consent` (voce del menu), dalle icone del pacchetto.
+    """
+    if sys.platform != "linux":
         return []
-    src_dir = app_dir or Path(sys.executable).resolve().parent
+    if getattr(sys, "frozen", False):
+        src_dir = app_dir or Path(sys.executable).resolve().parent
+    elif with_consent:
+        src_dir = app_dir or packaged_icons_dir()
+    else:
+        return []
     written = []
     for name, sub, ext in ICON_FILES:
         src = src_dir / name

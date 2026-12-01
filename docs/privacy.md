@@ -110,7 +110,7 @@ folder. On Linux it writes **exactly these files** in your home, and nothing els
 
 | File | When | How to remove it |
 | --- | --- | --- |
-| `~/.local/share/icons/hicolor/scalable/apps/io.github.leofrizzy28.selecta.svg` | every start of the standalone executable (only if missing or different) | delete it by hand |
+| `~/.local/share/icons/hicolor/scalable/apps/io.github.leofrizzy28.selecta.svg` | at every start of the standalone executable (only if missing or different); with pip/pipx only with `--install-launcher` / Add to menu | delete it by hand |
 | `~/.local/share/icons/hicolor/256x256/apps/io.github.leofrizzy28.selecta.png` | same | delete it by hand |
 | `~/.local/share/applications/selecta.desktop` | **only with your consent**: "Add to menu", Settings → Applications menu → Add, or `selecta --install-launcher` | Settings → Applications menu → Remove, `selecta --uninstall-launcher`, or delete it by hand |
 
@@ -118,15 +118,18 @@ folder. On Linux it writes **exactly these files** in your home, and nothing els
 
 #### The icon
 
-The **standalone Linux executable** (not the pip/pipx package and not Docker) installs its icon
-into your icon theme so that `selecta.desktop` and the file manager show the Selecta logo. At
-**every start** (`backend/selecta/desktop_icon.py`) it copies two files from the extracted archive:
+The **standalone Linux executable** (not Docker) installs its icon into your icon theme so that
+`selecta.desktop` and the file manager show the Selecta logo. At **every start**
+(`backend/selecta/desktop_icon.py`) it copies two files from the extracted archive. With the
+**pip/pipx package** nothing is copied at start-up: the same two files, shipped inside the package,
+are copied only when you add Selecta to the applications menu (`--install-launcher`, "Add to menu"
+or Settings), just before the menu entry is written:
 
 - `selecta.svg` → `~/.local/share/icons/hicolor/scalable/apps/io.github.leofrizzy28.selecta.svg`
 - `selecta.png` → `~/.local/share/icons/hicolor/256x256/apps/io.github.leofrizzy28.selecta.png`
 
 (`~/.local/share` is replaced by `$XDG_DATA_HOME` when that variable is set to an absolute path.)
-A file is written only if it is missing or different from the one in the archive, through a
+A file is written only if it is missing or different from the one in the archive (or package), through a
 temporary file in the same folder that is then renamed. If the copy fails, a warning is logged and
 Selecta starts anyway. These two files are not removed automatically; you can delete them by hand
 at any time.
@@ -142,7 +145,8 @@ that executable (or any folder containing it) sits in a shared temporary folder 
 `/var/tmp` or `/dev/shm` (folders with the sticky bit), belongs to another user (not you and not
 root), or can be written by your group or by other users: anyone who could replace the file would
 otherwise run their own program every time you click the menu entry. In that case move Selecta
-to your home folder (for example `~/Applications`) and try again. The file
+to your home folder (for example `~/Applications`) and try again. A path containing `%` is also
+refused, because some desktops do not load such an entry; rename the folder without `%`. The file
 is written through a temporary file in the same folder
 that is then renamed, with permissions 0644; if `selecta.desktop` there is a symbolic link Selecta
 refuses and changes nothing. After writing or removing it, Selecta runs `update-desktop-database`

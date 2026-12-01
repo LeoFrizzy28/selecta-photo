@@ -2,11 +2,13 @@
 
     python scripts/genera_icone.py
 
-Sorgente: `packaging/icons/selecta.svg`, copia esatta di `logo-dark.svg` fornito dall'utente
+Sorgente: `backend/selecta/icons/selecta.svg`, copia esatta di `logo-dark.svg` fornito dall'utente
 (S bianca su quadrato nero, vettoriale). Ogni dimensione si rasterizza direttamente dal vettore
 con ImageMagick (`magick`, solo su chi rigenera le icone), poi Pillow assembla:
+In `packaging/icons`:
 - `selecta.ico` (Windows): 16, 24, 32, 48, 64, 128, 256 px;
 - `selecta.icns` (macOS, Selecta.app): 16…1024 px;
+In `backend/selecta/icons` (unica fonte, anche per la wheel e l'archivio Linux):
 - `selecta.png` (Linux, 256 px, per il tema di icone dell'utente).
 I file generati sono nel repository: la CI non ha bisogno di ImageMagick e la build è
 riproducibile. `tests/test_fase12_avvio.py` controlla dimensioni e formati.
@@ -23,8 +25,9 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-ICONS = ROOT / "packaging" / "icons"
-SVG = ICONS / "selecta.svg"
+ICONS = ROOT / "packaging" / "icons"  # .ico e .icns (solo eseguibili)
+PACKAGE_ICONS = ROOT / "backend" / "selecta" / "icons"  # .svg e .png (pacchetto Python)
+SVG = PACKAGE_ICONS / "selecta.svg"
 ICO_SIZES = (16, 24, 32, 48, 64, 128, 256)
 ICNS_SIZES = (16, 32, 64, 128, 256, 512, 1024)
 LINUX_PNG = 256
@@ -61,9 +64,9 @@ def main() -> int:
         format="ICNS",
         append_images=[images[s] for s in ICNS_SIZES if s != 1024],
     )
-    images[LINUX_PNG].save(ICONS / "selecta.png", format="PNG", optimize=True)
-    for name in ("selecta.ico", "selecta.icns", "selecta.png"):
-        print(name, (ICONS / name).stat().st_size)
+    images[LINUX_PNG].save(PACKAGE_ICONS / "selecta.png", format="PNG", optimize=True)
+    for path in (ICONS / "selecta.ico", ICONS / "selecta.icns", PACKAGE_ICONS / "selecta.png"):
+        print(path.name, path.stat().st_size)
     return 0
 
 

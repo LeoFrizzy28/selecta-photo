@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { LauncherAction, LauncherStatus } from './api.ts'
-import { codeParts, LauncherOffer } from './launcher.ts'
+import { codeParts, launcherErrorText, LauncherOffer } from './launcher.ts'
 import { TEXTS } from './texts.ts'
 
 const unasked: LauncherStatus = { supported: true, state: 'unasked' }
@@ -39,12 +39,23 @@ test('prompt texts are in English and the command is shown as code', () => {
   const T = TEXTS.app
   assert.equal(T.launcherTitle, 'Add Selecta to your applications menu?')
   assert.equal(T.launcherAdd, 'Add to menu')
-  assert.equal(T.launcherLater, 'Not now')
+  assert.equal(T.launcherLater, 'No thanks')
   const parts = codeParts(T.launcherBody)
   assert.deepEqual(
     parts.filter((p) => p.code).map((p) => p.text),
     ['selecta --uninstall-launcher'],
   )
   assert.ok(parts[0].text.startsWith('Selecta opens in your browser.'))
-  assert.ok(T.launcherBody.includes('~/.local/share/applications'))
+  assert.ok(T.launcherBody.includes('(usually ~/.local/share/applications)'))
+  assert.ok(T.launcherBody.endsWith('You can add it later in Settings → Applications menu.'))
+})
+
+test('server error kinds get their own message, unknown ones the fallback', () => {
+  const T = TEXTS.app
+  assert.ok(launcherErrorText('launcher_unsafe_location', 'x').includes('Move Selecta to your home folder'))
+  assert.ok(launcherErrorText('launcher_bad_path', 'x').includes('rename the folder without %'))
+  assert.ok(launcherErrorText('launcher_not_ours', 'x').includes('selecta.desktop'))
+  assert.equal(launcherErrorText('launcher_failed', T.launcherError), T.launcherError)
+  assert.equal(launcherErrorText(null, 'fallback'), 'fallback')
+  assert.equal(launcherErrorText(undefined, 'fallback'), 'fallback')
 })
