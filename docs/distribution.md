@@ -467,7 +467,7 @@ separately on each system:
   from the system or from the Python installation**: OpenSSL 3, SQLite, zlib, bzip2, xz, libffi,
   libuuid, zstd, GCC runtime (libstdc++, libgcc_s), Microsoft runtime (VC++ and UCRT) —
   `SYSTEM_COMPONENTS`, with the official texts in `packaging/licenses/` (sources and SHA-256 in
-  `packaging/licenses/FONTI.md`);
+  `packaging/licenses/SOURCES.md`);
 - **if a file cannot be attributed, the build stops**; at the end of the file there is the
   "file → component" inventory, and the smoke test checks that every native file of the bundle is
   in it;

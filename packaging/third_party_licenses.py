@@ -289,7 +289,7 @@ def _incorporated_python_licenses() -> str:
     py = ".".join(map(str, sys.version_info[:3]))
     path = LICENSE_TEXTS / f"cpython-{py}-license.rst"
     if not path.is_file():
-        raise SystemExit(f"{path.name} missing: add Doc/license.rst of CPython {py} (FONTI.md)")
+        raise SystemExit(f"{path.name} missing: add Doc/license.rst of CPython {py} (SOURCES.md)")
     return path.read_text("utf-8")
 
 

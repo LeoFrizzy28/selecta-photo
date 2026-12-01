@@ -1133,7 +1133,7 @@ def test_inventario_del_bundle_copre_ogni_libreria_e_trova_quelle_ignote():
 
 
 def test_testi_di_licenza_di_sistema_presenti_e_verificati():
-    fonti = (ROOT / "packaging" / "licenses" / "FONTI.md").read_text("utf-8")
+    fonti = (ROOT / "packaging" / "licenses" / "SOURCES.md").read_text("utf-8")
     for _cid, _t, _l, _p, file, _n in third_party_licenses.SYSTEM_COMPONENTS:
         for f in file:
             p = ROOT / "packaging" / "licenses" / f

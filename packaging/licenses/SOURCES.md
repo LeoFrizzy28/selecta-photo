@@ -1,12 +1,13 @@
-# Testi di licenza delle librerie di sistema incluse negli eseguibili
+# Licence texts of the system libraries included in the executables
 
-Scaricati il 28/11/2026 dalle fonti ufficiali indicate, senza modifiche (tranne `libuuid.txt`,
-che unisce il file `COPYING` di libuuid e il testo BSD-3-Clause a cui rimanda).
-`packaging/third_party_licenses.py` li inserisce in `THIRD_PARTY_LICENSES.txt` per le librerie
-che PyInstaller copia dal sistema o dall'installazione di Python (non dalle wheel, che portano i
-propri file di licenza). Per aggiornarli: riscaricare dalla stessa fonte e aggiornare lo SHA-256.
+Downloaded on 28/11/2026 from the official sources listed below, unmodified (except `libuuid.txt`,
+which joins libuuid's `COPYING` file and the BSD-3-Clause text it refers to).
+`packaging/third_party_licenses.py` puts them into `THIRD_PARTY_LICENSES.txt` for the libraries
+that PyInstaller copies from the system or from the Python installation (not from the wheels,
+which carry their own licence files). To update them: download again from the same source and
+update the SHA-256.
 
-| File | Fonte | SHA-256 |
+| File | Source | SHA-256 |
 | --- | --- | --- |
 | `openssl.txt` | <https://raw.githubusercontent.com/openssl/openssl/openssl-3.0/LICENSE.txt> | `7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a` |
 | `sqlite.txt` | <https://raw.githubusercontent.com/sqlite/sqlite/master/LICENSE.md> | `c9053892d578840a196d588ff68baa9bc0f5240eb215fb9cf91cd6b0b3209305` |

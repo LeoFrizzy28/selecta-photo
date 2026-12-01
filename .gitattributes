@@ -1,3 +1,3 @@
-# Testi di licenza con SHA-256 registrato (packaging/licenses/FONTI.md): mai conversione dei
+# Testi di licenza con SHA-256 registrato (packaging/licenses/SOURCES.md): mai conversione dei
 # fine riga (sul runner Windows il checkout li trasformerebbe in CRLF e cambierebbe l'hash).
 packaging/licenses/** -text
