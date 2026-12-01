@@ -35,8 +35,9 @@ closed. All options are optional. See "Double-click start, automatic quit and Qu
   `SO_EXCLUSIVEADDRUSE` is used, so another program cannot take the same port.
 - `--data-dir`: folder for `config.toml`, the database and the cache (same as
   `SELECTA_DATA_DIR`). Without it, the `platformdirs` user data folder is used:
-  `~/.local/share/selecta` on Linux, `~/Library/Application Support/selecta` on macOS,
-  `%LOCALAPPDATA%\selecta` on Windows. Never next to the executable.
+  `~/.local/share/Selecta` (or `$XDG_DATA_HOME/Selecta`) on Linux,
+  `~/Library/Application Support/Selecta` on macOS, `%LOCALAPPDATA%\Selecta` on Windows. Never
+  next to the executable.
 - The browser opens when the server is ready; `--no-browser` (or `SELECTA_NO_BROWSER=1`, used in
   CI) prevents it.
 - `--keep-running`: no automatic quit (stop it with Quit or Ctrl+C).

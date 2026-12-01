@@ -39,9 +39,10 @@ Start: `.venv/bin/selecta` (only on `127.0.0.1`). Package, Docker and executable
   User-facing documentation (README, `docs/`, community files) in **English**.
 - **Dependencies**: add one only if needed and explain why in the PR. The locks are updated with
   `python scripts/aggiorna_lock.py`, then `scripts/audit_lock.py`.
-- Every endpoint that reads or writes the file system uses `security.require_same_origin`.
+- Every endpoint that reads or writes the file system uses `security.require_same_origin` or
+  the stricter `security.require_page_of_this_server`.
 - Sample photos: only verified CC0 or public domain, no recognisable people, one line in
-  `samples/FONTI.md`. Never personal photos.
+  `samples/SOURCES.md`. Never personal photos.
 
 ## Licence
 

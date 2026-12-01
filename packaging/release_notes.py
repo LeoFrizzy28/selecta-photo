@@ -62,6 +62,8 @@ Unpack the archive and double-click Selecta: no commands needed. The server star
 - **Linux:** double-click `selecta.desktop` in the unpacked folder (on GNOME: right-click →
   **Allow Launching** the first time), or run `./selecta` in a terminal. The Selecta logo
   appears on `selecta.desktop` after the first start (it is added to your icon theme).
+  Optionally, and only if you agree, Selecta adds itself to your applications menu so you can
+  start it and pin it like any other app (remove it with `selecta --uninstall-launcher`).
 
 Close the Selecta tab and Selecta stops by itself about 20 seconds later (it waits for running
 imports, analyses and exports to finish first), or click **Quit Selecta** in the sidebar.

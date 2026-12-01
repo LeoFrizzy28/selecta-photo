@@ -717,6 +717,8 @@ def test_note_di_rilascio_spiegano_il_doppio_clic(tmp_path):
         "Quit Selecta",
         "instance.json",
         "com.apple.quarantine selecta-1.0.0rc1-macos-*/Selecta.app",
+        "applications menu",  # voce facoltativa su Linux, solo con consenso
+        "selecta --uninstall-launcher",
     ):
         assert testo in note
 

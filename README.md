@@ -213,9 +213,9 @@ the provider's current prices ([docs/ai-evaluation.md](https://github.com/LeoFri
 
 | System | Data folder |
 | --- | --- |
-| Windows | `%LOCALAPPDATA%\selecta` |
-| macOS | `~/Library/Application Support/selecta` |
-| Linux | `~/.local/share/selecta` |
+| Windows | `%LOCALAPPDATA%\Selecta` |
+| macOS | `~/Library/Application Support/Selecta` |
+| Linux | `~/.local/share/Selecta` (or `$XDG_DATA_HOME/Selecta`) |
 
 It holds `config.toml` (settings and API key, readable only by your user), the database
 `selecta.db`, the preview cache and `logs/selecta.log`. The log contains no API keys and no photo
@@ -263,7 +263,7 @@ where the executable has no console).
 | RAW files | [docs/raw.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/raw.md) |
 
 Royalty-free sample photos (CC0) are in `samples/photos/` (sources in
-[samples/FONTI.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/samples/FONTI.md)).
+[samples/SOURCES.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/samples/SOURCES.md)).
 
 ## Development
 

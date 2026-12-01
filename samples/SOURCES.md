@@ -1,7 +1,8 @@
 # Sample photos: origin and licence
 
-The photos in `samples/photos/` are used by the tests (`tests/test_fase12.py`), by the smoke test
-of the executables (`packaging/smoke_test.py`) and by the README. **They are not photos of the user
+The photos in `samples/photos/` are used by the tests (`tests/test_fase12.py`) and by the smoke
+test of the executables (`packaging/smoke_test.py`); you can also use them to try Selecta (the
+README points to them). **They are not photos of the user
 or of the project**: they come from Wikimedia Commons and were all released by their authors under
 **CC0 1.0** (public domain dedication, <https://creativecommons.org/publicdomain/zero/1.0/>),
 verified on 28/11/2026 both in the file's structured data (P275 = CC0) and in the page template

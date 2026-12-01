@@ -72,9 +72,9 @@ The log stays on your computer; Selecta never sends it anywhere.
 
 | System | Default location |
 | --- | --- |
-| Windows | `%LOCALAPPDATA%\selecta` |
-| macOS | `~/Library/Application Support/selecta` |
-| Linux | `~/.local/share/selecta` |
+| Windows | `%LOCALAPPDATA%\Selecta` |
+| macOS | `~/Library/Application Support/Selecta` |
+| Linux | `~/.local/share/Selecta` (or `$XDG_DATA_HOME/Selecta`) |
 
 You can choose another folder with `--data-dir` or the `SELECTA_DATA_DIR` variable. It contains:
 

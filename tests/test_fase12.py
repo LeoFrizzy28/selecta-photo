@@ -485,10 +485,10 @@ def test_windows_job_object_limita_la_memoria():
 
 
 def test_ogni_foto_di_esempio_ha_provenienza():
-    fonti = (ROOT / "samples" / "FONTI.md").read_text("utf-8")
+    fonti = (ROOT / "samples" / "SOURCES.md").read_text("utf-8")
     righe = {m.group(1): m.group(0) for m in re.finditer(r"^\| `([^`]+)` \|.*$", fonti, re.M)}
     file = {p.name for p in SAMPLES.iterdir() if p.is_file()}
-    assert file and file == set(righe), "ogni file in samples/photos ha una riga in FONTI.md"
+    assert file and file == set(righe), "ogni file in samples/photos ha una riga in SOURCES.md"
     for nome, riga in righe.items():
         assert "CC0 1.0" in riga, nome
         assert re.search(r"`[0-9a-f]{40}`", riga), nome
