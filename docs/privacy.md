@@ -91,17 +91,17 @@ It never touches your photo folder. To remove everything Selecta stores, delete 
 
 ### Your photo folder
 
-Selecta **never modifies, moves, renames or uploads your original photos**. It writes in your photo
-folder only when you ask it to:
+Selecta **never modifies, moves, renames or uploads your original photos**. In your photo folder it
+writes only in `Selecta_selection` and XMP files, and only when you ask it to:
 
-- **Export** writes copies (or hard links) of the kept photos into the `Selecta_selezione`
+- **Export** writes copies (or hard links) of the kept photos into the `Selecta_selection`
   subfolder, optionally with a text list and a CSV file. See [export.md](export.md).
 - **"Write XMP files"** writes small `.xmp` sidecar files (stars and a colour label) next to the
   photos of the session and next to the exported copies. An XMP file written by another program is
   never overwritten. See [xmp-and-learning.md](xmp-and-learning.md).
 
 Both write through a hidden temporary file (`.selecta-tmp-…`) in the same folder, renamed when
-complete. Deleting a session does not remove `Selecta_selezione` or the XMP files: they are yours.
+complete. Deleting a session does not remove `Selecta_selection` or the XMP files: they are yours.
 
 ### Outside the data folder: Linux icon and menu entry
 

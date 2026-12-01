@@ -215,15 +215,15 @@ jobs:
       - name: Start, non-root user, port only on 127.0.0.1
         run: |
           test "$(docker run --rm --entrypoint id selecta:ci -u)" = "10001"
-          mkdir -p "$RUNNER_TEMP/dati" "$RUNNER_TEMP/foto/Selecta_selezione"
+          mkdir -p "$RUNNER_TEMP/dati" "$RUNNER_TEMP/foto/Selecta_selection"
           cp samples/photos/*.jpg "$RUNNER_TEMP/foto/"
           docker run -d --name selecta --user "$(id -u):$(id -g)" -p 127.0.0.1:8000:8000 \
             -v "$RUNNER_TEMP/dati:/data" -v "$RUNNER_TEMP/foto:/photos:ro" \
-            -v "$RUNNER_TEMP/foto/Selecta_selezione:/photos/Selecta_selezione" selecta:ci
+            -v "$RUNNER_TEMP/foto/Selecta_selection:/photos/Selecta_selection" selecta:ci
           for i in $(seq 60); do curl -fs http://127.0.0.1:8000/api/health && break; sleep 1; done
           docker ps --filter name=selecta --format '{{.Ports}}' | grep -q "^127.0.0.1:8000->8000/tcp$"
           python3 scripts/prova_esportazione.py --url http://127.0.0.1:8000 --folder /photos
-          ls "$RUNNER_TEMP/foto/Selecta_selezione" | grep -q jpg
+          ls "$RUNNER_TEMP/foto/Selecta_selection" | grep -q jpg
           docker logs selecta 2>&1 | tail -5
           docker rm -f selecta
       - name: No configuration or data files in the image

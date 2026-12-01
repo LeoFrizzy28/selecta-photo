@@ -10,7 +10,7 @@ inside the RAW. Code: `backend/selecta/raw.py` (server process) and
 CR2, CR3 (Canon), NEF, NRW (Nikon), ARW, SRF, SR2 (Sony), RAF (Fujifilm), ORF (Olympus/OM
 System), RW2 (Panasonic), PEF (Pentax), DNG (Adobe, Leica, DJI, smartphones…). The extension is
 compared case-insensitively (`photo.CR2`, `photo.cr2`, `photo.Cr2`). The scan still ignores
-`Selecta_selezione`, hidden files, symbolic links and anything that is not a regular file (FIFOs,
+`Selecta_selection`, hidden files, symbolic links and anything that is not a regular file (FIFOs,
 devices).
 
 ## Optional dependency: rawpy

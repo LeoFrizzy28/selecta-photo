@@ -213,7 +213,7 @@ are used only to **split batches** (with a margin: 1500 tokens per photo), not t
 ### Where it appears
 
 - **New Session** ("Est. API cost"): `GET /api/estimate/folder?path=&recursive=&profile=&rigor=`
-  counts the JPEGs in the folder (names only, without sorting, `Selecta_selezione` excluded; at
+  counts the JPEGs in the folder (names only, without sorting, `Selecta_selection` excluded; at
   most 50,000 JPEGs, 500,000 entries visited among files and folders or 3 seconds, checked at
   every entry: beyond that the partial count is shown with "+"). It then estimates the cost as if
   all photos were candidates in full batches. Only one scan runs at a time: a new request

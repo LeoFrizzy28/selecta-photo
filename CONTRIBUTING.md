@@ -33,7 +33,7 @@ Start: `.venv/bin/selecta` (only on `127.0.0.1`). Package, Docker and executable
   tests, fixtures or commits. In tests use fake keys and simulated providers.
 - **Tests without network**: no real requests to the providers.
 - **Originals never modified or sent**: only reduced previews (about 1024 px) go to the AI. In the
-  user's folder Selecta writes only to `Selecta_selezione` and to XMP files.
+  user's folder Selecta writes only to `Selecta_selection` and to XMP files.
 - **No telemetry**.
 - Interface texts in **English**, in a single constants file (`frontend/src/texts.ts`).
   User-facing documentation (README, `docs/`, community files) in **English**.

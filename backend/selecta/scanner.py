@@ -17,9 +17,20 @@ from pathlib import Path
 from .raw import RAW_EXTENSIONS
 
 JPEG_EXTENSIONS = {".jpg", ".jpeg"}
-# Sottocartella dove Selecta copia la selezione: la scansione la ignora sempre,
-# così le foto già selezionate non vengono contate due volte.
-EXCLUDED_DIR = "Selecta_selezione"
+# Sottocartella dove Selecta esporta la selezione: UNICA definizione del nome in tutto il backend.
+# La scansione la ignora sempre, così le foto già selezionate non vengono contate due volte.
+EXPORT_DIR_NAME = "Selecta_selection"
+# Names used by earlier test builds for the export folder. Scanning and import still ignore
+# them (with everything inside, scene subfolders included); Selecta never writes into them,
+# never moves or deletes them, and never migrates their content.
+LEGACY_EXPORT_DIR_NAMES = ("Selecta_selezione",)
+_IGNORED_DIRS = frozenset(n.casefold() for n in (EXPORT_DIR_NAME, *LEGACY_EXPORT_DIR_NAMES))
+
+
+def is_export_dir_name(name: str) -> bool:
+    """Cartella di esportazione (attuale o di una versione di prova), senza distinzione tra
+    maiuscole e minuscole: la scansione non ci entra mai."""
+    return name.casefold() in _IGNORED_DIRS
 
 
 def _kind(entry: os.DirEntry, include_raw: bool) -> str | None:
@@ -44,7 +55,8 @@ def scan_jpegs(root: Path, recursive: bool = True) -> Iterator[Path]:
 
 def scan_photos(root: Path, recursive: bool = True, include_raw: bool = True) -> Iterator[Path]:
     """Elenca JPEG (e RAW con `include_raw`) sotto `root`, in ordine stabile. Non segue i link
-    simbolici delle cartelle e salta sempre `Selecta_selezione`.
+    simbolici delle cartelle e salta sempre la cartella di esportazione (`EXPORT_DIR_NAME`, anche
+    con i nomi vecchi `LEGACY_EXPORT_DIR_NAMES`).
 
     Non apre mai i file: legge solo i nomi.
     """
@@ -60,7 +72,7 @@ def scan_photos(root: Path, recursive: bool = True, include_raw: bool = True) ->
         for entry in entries:
             try:
                 if entry.is_dir(follow_symlinks=False):
-                    if recursive and entry.name.casefold() != EXCLUDED_DIR.casefold():
+                    if recursive and not is_export_dir_name(entry.name):
                         subdirs.append(Path(entry.path))
                 elif _kind(entry, include_raw) is not None:
                     yield Path(entry.path)
@@ -112,7 +124,7 @@ def count_jpegs_bounded(
                         return count, True
                     try:
                         if entry.is_dir(follow_symlinks=False):
-                            if recursive and entry.name.casefold() != EXCLUDED_DIR.casefold():
+                            if recursive and not is_export_dir_name(entry.name):
                                 stack.append(Path(entry.path))
                         elif (kind := _kind(entry, include_raw)) is not None:
                             n = stems.setdefault(_stem_key(entry.name), [0, 0])

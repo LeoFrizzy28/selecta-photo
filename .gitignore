@@ -11,7 +11,7 @@ config.toml
 *.sqlite3
 cache/
 previews/
-Selecta_selezione/
+Selecta_selection/
 
 # Python
 __pycache__/

@@ -54,7 +54,7 @@ function Radio({
   )
 }
 
-// Export: destinazione (sempre Selecta_selezione nella cartella della sessione), metodo, struttura,
+// Export: destinazione (sempre EXPORT_DIR, Selecta_selection, nella cartella della sessione), metodo, struttura,
 // elenco e CSV, anteprima dell'operazione e regole di sicurezza.
 export default function ExportPage() {
   const id = Number(useParams().id)

@@ -102,13 +102,13 @@ def test_i2_file_utente_con_nome_da_temporaneo_resta(sessione):
     assert sidecar(cartella / "DSC_0001.JPG").is_file()
 
 
-def test_i2_dentro_selecta_selezione_comportamento_invariato(sessione):
+def test_i2_dentro_selecta_selection_comportamento_invariato(sessione):
     app, client, sid, cartella = sessione
     valuta(app, client, sid)
     from test_fase8 import esporta
 
     assert esporta(client, sid, mode="copy").status_code == 200
-    orfano = cartella / "Selecta_selezione" / (export.TMP_PREFIX + "0123456789abcdef")
+    orfano = cartella / "Selecta_selection" / (export.TMP_PREFIX + "0123456789abcdef")
     orfano.write_bytes(b"temporaneo rimasto")
     scrivi_xmp(client, sid)
     assert not orfano.exists()

@@ -201,7 +201,8 @@ def _inside_previews(rel: str) -> Path | None:
 def delete_session(session_id: RowId, request: Request) -> dict:
     """Toglie la sessione dal programma: righe del database e anteprime in cache.
 
-    Non tocca mai le foto originali né `Selecta_selezione`: il codice non apre nemmeno la
+    Non tocca mai le foto originali, la cartella di esportazione (`scanner.EXPORT_DIR_NAME`) né
+    quelle delle versioni di prova (`LEGACY_EXPORT_DIR_NAMES`): il codice non apre nemmeno la
     cartella dell'utente. Rifiuta (409) se per la sessione c'è un'attività in corso."""
     from .export import ExportError, session_reserved  # import locale: export importa sessions
 

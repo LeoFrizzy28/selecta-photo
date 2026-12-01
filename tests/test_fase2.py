@@ -315,12 +315,12 @@ def test_immagine_non_jpeg_con_estensione_jpg_saltata(client, tmp_path):
     assert (fin["processed"], fin["skipped"]) == (0, 1)
 
 
-def test_selecta_selezione_sempre_esclusa(client, tmp_path):
+def test_selecta_selection_sempre_esclusa(client, tmp_path):
     cartella = tmp_path / "foto"
     crea_jpeg(cartella / "a.jpg")
-    crea_jpeg(cartella / "Selecta_selezione" / "copia.jpg")
+    crea_jpeg(cartella / "Selecta_selection" / "copia.jpg")
     crea_jpeg(cartella / "sotto" / "b.jpg")
-    crea_jpeg(cartella / "sotto" / "selecta_selezione" / "altra.jpg")  # anche annidata
+    crea_jpeg(cartella / "sotto" / "selecta_selection" / "altra.jpg")  # anche annidata
     fin = attendi(client, crea_sessione(client, cartella).json()["id"])
     assert {Path(f["path"]).name for f in righe("SELECT path FROM photos")} == {"a.jpg", "b.jpg"}
     assert fin["total"] == 2

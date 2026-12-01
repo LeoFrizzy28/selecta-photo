@@ -6,7 +6,7 @@
 
 The **"Write XMP files"** button on the Export page writes a small `.xmp` file next to every photo
 of the session: next to the originals and next to the copies (or hard links) in
-`Selecta_selezione`, including the scene subfolders. Before the button, the interface shows how
+`Selecta_selection`, including the scene subfolders. Before the button, the interface shows how
 many files will be written ("N XMP files will be written next to your photos (originals: a /
 copies: b)"), how many are already up to date and how many will be skipped because an XMP from
 another program already exists. Nothing is ever written automatically.
@@ -20,13 +20,13 @@ already up to date, d skipped, e errors", plus warnings for files of other progr
 safety and errors (to retry). The counts are of **XMP files**, not of photos: a kept and exported
 photo has two XMP files (original and copy).
 
-The copies in `Selecta_selezione` count only for photos that are **still kept**. If after the
+The copies in `Selecta_selection` count only for photos that are **still kept**. If after the
 export a photo is no longer kept (rejected, or the AI's pick became "dropped" because Keep was
 pressed on another photo of the scene), its copy stays where it is but its XMP is neither counted
 nor touched; the newly kept photo has no copy until you export again.
 
 JPEGs are never touched: no file is opened for writing. Originals are checked with `lstat` and
-opened read-only only to compute their hash when a copy in `Selecta_selezione` is not a hard link;
+opened read-only only to compute their hash when a copy in `Selecta_selection` is not a hard link;
 copies are opened read-only only to recognise them. Content and modification time stay identical
 (test `test_xmp_originali_e_copie_senza_toccare_i_jpeg`, with SHA-256 and nanosecond `mtime` of
 every JPEG).
@@ -48,7 +48,7 @@ Lightroom's "Pick" flag does not travel through XMP and is not used.
 
 "Kept" is the same final selection used by export and statistics (`decisions.review_state`). A
 scene is "reviewed" if you made at least one decision on one of its photos. The copies in
-`Selecta_selezione` are only kept photos, so they always have the Green label.
+`Selecta_selection` are only kept photos, so they always have the Green label.
 
 ### File name: `[xmp] naming` in config.toml
 
@@ -78,7 +78,7 @@ For a RAW photo the XMP **refers to the RAW**, the main file: with `naming = "fu
 the RAW's full name plus `.xmp` (`photo.CR2.xmp`, as darktable does), with `"adobe"` it is
 `photo.xmp`. In a **RAW+JPEG pair** the XMP is written **only for the RAW**: the companion JPEG
 has none (with "adobe" the two files would share the same `photo.xmp`). This applies to the
-originals and to the copies in `Selecta_selezione`.
+originals and to the copies in `Selecta_selection`.
 
 All the rules below still apply. In particular a `photo.xmp` next to a RAW almost always belongs
 to Lightroom or Camera Raw and may contain all the development edits: since it does not have the
@@ -107,11 +107,11 @@ SHA-256 and `mtime`). See [raw.md](raw.md).
   `.selecta-tmp-…` file may remain next to the photos. In the originals' folder Selecta removes a
   temporary file only if it contains exactly an XMP written by Selecta: an empty file could also
   belong to you, so to be safe it **does not delete it**. It is harmless (neither a photo nor an
-  XMP, and no program reads it) and can be removed by hand. Inside `Selecta_selezione`, instead,
+  XMP, and no program reads it) and can be removed by hand. Inside `Selecta_selection`, instead,
   leftover temporary files are removed on the next write, as for export.
 - **Paths.** Folders are opened without following symbolic links and verified after opening:
-  inside the session folder, originals outside `Selecta_selezione`. An XMP that is a symbolic
-  link is rejected (`xmp_is_symlink`); `Selecta_selezione` as a symbolic link: no XMP for the
+  inside the session folder, originals outside `Selecta_selection`. An XMP that is a symbolic
+  link is rejected (`xmp_is_symlink`); `Selecta_selection` as a symbolic link: no XMP for the
   copies (originals yes). Photos with anomalous names (newlines, longer than 255 bytes): skipped
   (`unsafe_name`).
 - **Endpoints.** `GET /api/sessions/{id}/xmp/preview` and `POST /api/sessions/{id}/xmp`, both with
@@ -121,7 +121,7 @@ SHA-256 and `mtime`). See [raw.md](raw.md).
   child folder): 409 `folder_busy`, without paths; the interface says "Another session is working
   on this folder. Try again in a moment." (in export too).
 - **Deleting a session** does not touch the XMP files already written (they are your files, like
-  `Selecta_selezione`).
+  `Selecta_selection`).
 
 ### Manual check
 
@@ -130,7 +130,7 @@ SHA-256 and `mtime`). See [raw.md](raw.md).
    and with `darktable-cli` in a temporary library (your real library is not touched). It prints
    the expected and the read values for each case.
 2. Real test (with the default `naming = "full"`): export a real shoot, press "Write XMP files",
-   then in darktable *import* the folder (or `Selecta_selezione`) and check stars and labels.
+   then in darktable *import* the folder (or `Selecta_selection`) and check stars and labels.
    Note: if the photos were already in darktable's library, darktable already has its own
    `photo.jpg.xmp` and Selecta skips it (`foreign_xmp`); for the test use a folder never imported
    before.

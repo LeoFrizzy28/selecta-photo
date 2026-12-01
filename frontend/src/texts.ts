@@ -1,6 +1,10 @@
 // Testi dell'interfaccia: solo in inglese, raccolti in questo unico file.
 // Nessun sistema di traduzione: le stringhe vanno aggiunte qui, non nei componenti.
 
+// Nome della cartella di esportazione: uguale a `scanner.EXPORT_DIR_NAME` del backend (un test
+// Python controlla che coincidano).
+export const EXPORT_DIR = 'Selecta_selection'
+
 // Un'altra sessione sta esportando o scrivendo XMP nella stessa cartella (o in una annidata).
 const FOLDER_BUSY = 'Another session is working on this folder. Try again in a moment.'
 
@@ -329,7 +333,7 @@ export const TEXTS = {
     title: 'Export',
     subtitle: 'Copy the photos you kept into a subfolder of your photo folder. Originals are never changed.',
     destination: 'Destination',
-    destinationNote: 'Always the Selecta_selezione subfolder inside the folder you loaded.',
+    destinationNote: `Always the ${EXPORT_DIR} subfolder inside the folder you loaded.`,
     method: 'Method',
     copy: 'Copy',
     copyBody: 'Independent copies of the files (uses disk space).',
@@ -418,9 +422,9 @@ export const TEXTS = {
     failedFiles: (n: number) => `${n} ${n === 1 ? 'item' : 'items'} could not be written. Run the export again to retry.`,
     rejectedFiles: (n: number) => `${n} ${n === 1 ? 'file was' : 'files were'} skipped for safety (link, missing or outside the folder).`,
     errors: {
-      destination_is_symlink: 'Selecta_selezione is a link, not a real folder. Remove or rename it and try again.',
-      destination_not_a_folder: 'Selecta_selezione exists but is not a folder.',
-      destination_changed: 'Selecta_selezione was moved or replaced during the export. Nothing was written outside it; try again.',
+      destination_is_symlink: `${EXPORT_DIR} is a link, not a real folder. Remove or rename it and try again.`,
+      destination_not_a_folder: `${EXPORT_DIR} exists but is not a folder.`,
+      destination_changed: `${EXPORT_DIR} was moved or replaced during the export. Nothing was written outside it; try again.`,
       folder_missing: 'The photo folder was not found. Is the disk connected?',
       nothing_to_export: 'No photos are kept yet: nothing to export.',
       export_running: 'An export is already running for this session.',
@@ -473,7 +477,7 @@ export const TEXTS = {
   },
   removeDialog: {
     title: 'Remove session from Selecta?',
-    body: "This removes the session's analysis data and cached previews from Selecta. Your original photos and the Selecta_selezione folder are not touched.",
+    body: `This removes the session's analysis data and cached previews from Selecta. Your original photos and the ${EXPORT_DIR} folder are not touched.`,
     cancel: 'Cancel',
     remove: 'Remove',
     removing: 'Removing…',

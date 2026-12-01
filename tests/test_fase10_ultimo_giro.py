@@ -169,7 +169,7 @@ def test_s9_tutti_riscritti_da_un_altro_programma(sessione, structure, mode):
 
 
 def test_s9_una_decisione_cambiata_dopo_l_esportazione(sessione):
-    """Perché la C4 ha visto 48 e non 49: le copie in Selecta_selezione contano solo per le foto
+    """Perché la C4 ha visto 48 e non 49: le copie in Selecta_selection contano solo per le foto
     ancora tenute. Se dopo l'esportazione la scelta dell'AI di una scena diventa «dropped»
     (Keep su un'altra foto, modello della Fase 8), la sua copia non è più un obiettivo e il suo
     XMP non si conta né si tocca; la nuova foto tenuta non ha ancora una copia."""

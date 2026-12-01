@@ -285,7 +285,7 @@ def test_senza_dir_fd_cartella_sostituita_durante_l_esportazione(sessione, monke
     fatto = {}
 
     def scambia_poi_esporta(d, s, mode, ecfg, count, *altri):
-        if not fatto:  # dopo i controlli iniziali: Selecta_selezione diventa un collegamento
+        if not fatto:  # dopo i controlli iniziali: Selecta_selection diventa un collegamento
             dest = cartella / SEL
             dest.rename(cartella / "spostata")
             dest.symlink_to(fuori, target_is_directory=True)

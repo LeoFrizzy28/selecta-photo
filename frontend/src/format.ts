@@ -1,4 +1,4 @@
-import { TEXTS } from './texts.ts'
+import { EXPORT_DIR, TEXTS } from './texts.ts'
 
 // "2024-05-01T10:20:30" -> "10:20:30"
 export function timeOf(iso: string | null): string {
@@ -36,5 +36,5 @@ export function formatDuration(seconds: number): string {
 // Percorso della sottocartella della selezione, con il separatore della cartella della sessione.
 export function selectionPath(folder: string): string {
   const sep = folder.includes('\\') && !folder.includes('/') ? '\\' : '/'
-  return `${folder.replace(/[\\/]+$/, '')}${sep}Selecta_selezione`
+  return `${folder.replace(/[\\/]+$/, '')}${sep}${EXPORT_DIR}`
 }

@@ -262,12 +262,12 @@ repeats the test (job "package").
 
 ```bash
 docker build -t selecta .
-mkdir -p "$HOME/.selecta-docker" "$HOME/Photos/shoot/Selecta_selezione"
+mkdir -p "$HOME/.selecta-docker" "$HOME/Photos/shoot/Selecta_selection"
 docker run --rm --user "$(id -u):$(id -g)" \
   -p 127.0.0.1:8000:8000 \
   -v "$HOME/.selecta-docker:/data" \
   -v "$HOME/Photos/shoot:/photos:ro" \
-  -v "$HOME/Photos/shoot/Selecta_selezione:/photos/Selecta_selezione" \
+  -v "$HOME/Photos/shoot/Selecta_selection:/photos/Selecta_selection" \
   selecta
 ```
 
@@ -282,9 +282,9 @@ stops the container.
   hashes, then the package), final image `python:3.14.10-slim-bookworm` with only the venv (about
   420 MB). Base images pinned by the digest of the multi-architecture index.
 - **Non-root user** (uid 10001). With `--user "$(id -u):$(id -g)"`, which we recommend, the
-  container writes as your user on the computer: the data folder and `Selecta_selezione` must be
+  container writes as your user on the computer: the data folder and `Selecta_selection` must be
   folders you own. With rootless podman add `--userns=keep-id`.
-- **Photos read-only** (`:ro`), **export writable**: `Selecta_selezione` is a separate mount inside
+- **Photos read-only** (`:ro`), **export writable**: `Selecta_selection` is a separate mount inside
   the photos mount. Create it first (`mkdir -p`), because Docker cannot create the mount point
   inside a read-only mount. Mount one shoot folder at a time. With this setup the **XMP files**
   next to the originals cannot be written: for that, mount the photos without `:ro`.
@@ -317,7 +317,7 @@ The Host check only blocks names other than 127.0.0.1 and localhost, not a direc
 with a forged Host. Selecta has no authentication because it is designed for a single local user.
 Do not use `--network host` and do not publish the port behind an exposed reverse proxy.
 
-Tested locally with podman 5 (28/11/2026), with photos read-only and `Selecta_selezione`
+Tested locally with podman 5 (28/11/2026), with photos read-only and `Selecta_selection`
 writable:
 
 - import of JPEG and DNG files;

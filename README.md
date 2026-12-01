@@ -2,7 +2,7 @@
 
 Open-source, local-first AI photo culling assistant. Selecta groups similar shots into scenes,
 scores sharpness, motion blur and exposure on your own computer, can ask a vision model to pick the
-best frame of each scene, and exports the photos you keep to a `Selecta_selezione` subfolder.
+best frame of each scene, and exports the photos you keep to a `Selecta_selection` subfolder.
 
 Repository: `github.com/LeoFrizzy28/selecta-photo` · Licence: MIT · Version: 1.0.0rc1 (release
 candidate)
@@ -24,7 +24,7 @@ candidate)
    tune what the AI looks for.
 4. **Review** the proposals, keep or reject photos, merge or split scenes. Selecta can learn from
    your corrections.
-5. **Export** the kept photos (copies or hard links) into `Selecta_selezione` (optionally one
+5. **Export** the kept photos (copies or hard links) into `Selecta_selection` (optionally one
    `scene-001`, `scene-002`, … subfolder per scene, and a `Selecta_favorites.txt` / `.csv` list),
    and optionally write XMP sidecar files (stars and colour labels) that darktable and other
    editors read.
@@ -40,7 +40,7 @@ The interface is a page in your browser; the server runs on your computer and li
 - Your API key is stored only in `config.toml` in your user data folder. It never appears in logs,
   responses or exported files.
 - No telemetry, no analytics, no account.
-- In your photo folder Selecta writes only to `Selecta_selezione` and to XMP files, and only when
+- In your photo folder Selecta writes only to `Selecta_selection` and to XMP files, and only when
   you ask.
 
 Full details: [docs/privacy.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/privacy.md).
@@ -165,12 +165,12 @@ use Python 3.12 or 3.13 there.
 
 ```bash
 docker build -t selecta .
-mkdir -p "$HOME/.selecta-docker" "$HOME/Photos/shoot/Selecta_selezione"
+mkdir -p "$HOME/.selecta-docker" "$HOME/Photos/shoot/Selecta_selection"
 docker run --rm --user "$(id -u):$(id -g)" \
   -p 127.0.0.1:8000:8000 \
   -v "$HOME/.selecta-docker:/data" \
   -v "$HOME/Photos/shoot:/photos:ro" \
-  -v "$HOME/Photos/shoot/Selecta_selezione:/photos/Selecta_selezione" \
+  -v "$HOME/Photos/shoot/Selecta_selection:/photos/Selecta_selection" \
   selecta
 ```
 
@@ -179,7 +179,7 @@ Then open <http://127.0.0.1:8000> and choose the `/photos` folder in the app.
 - **Always publish the port as `127.0.0.1:8000:8000`.** With `-p 8000:8000` Docker opens the port
   on every network interface, often bypassing the firewall, and anyone on your network could
   browse your photos and use your API key. Selecta has no login: it is meant for one local user.
-- **Photos read-only** (`:ro`); only the `Selecta_selezione` subfolder is mounted writable. Create
+- **Photos read-only** (`:ro`); only the `Selecta_selection` subfolder is mounted writable. Create
   it first (`mkdir -p`). With read-only photos, XMP files next to the originals cannot be written.
 - The container runs as a **non-root user** (uid 10001); with `--user "$(id -u):$(id -g)"` it
   writes as your own user. With rootless podman add `--userns=keep-id`.

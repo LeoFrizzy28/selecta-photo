@@ -515,8 +515,8 @@ def test_importazione_delle_foto_di_esempio(tmp_path):
         assert p["processed"] == len(list(SAMPLES.glob("*.jpg")))
         gruppi = client.get(f"/api/sessions/{sid}/groups").json()
         assert len(gruppi) >= 2  # almeno cigni e gabbiani separati
-    # La cartella degli esempi resta intatta (nessuna scrittura, nessuna Selecta_selezione).
-    assert not (SAMPLES / "Selecta_selezione").exists()
+    # La cartella degli esempi resta intatta (nessuna scrittura, nessuna Selecta_selection).
+    assert not (SAMPLES / "Selecta_selection").exists()
 
 
 # ---------- Licenza e documenti ----------

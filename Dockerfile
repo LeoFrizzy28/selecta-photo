@@ -2,12 +2,12 @@
 # Immagine di Selecta, in tre stadi: frontend, dipendenze Python, immagine finale.
 #
 #   docker build -t selecta .
-#   mkdir -p "$HOME/.selecta-docker" "$HOME/Foto/uscita/Selecta_selezione"
+#   mkdir -p "$HOME/.selecta-docker" "$HOME/Foto/uscita/Selecta_selection"
 #   docker run --rm --user "$(id -u):$(id -g)" \
 #     -p 127.0.0.1:8000:8000 \
 #     -v "$HOME/.selecta-docker:/data" \
 #     -v "$HOME/Foto/uscita:/photos:ro" \
-#     -v "$HOME/Foto/uscita/Selecta_selezione:/photos/Selecta_selezione" \
+#     -v "$HOME/Foto/uscita/Selecta_selection:/photos/Selecta_selection" \
 #     selecta
 #
 # Poi http://127.0.0.1:8000 e, nell'app, la cartella /photos. Il server ascolta su 0.0.0.0 SOLO
@@ -41,7 +41,7 @@ LABEL org.opencontainers.image.title="Selecta" \
       org.opencontainers.image.source="https://github.com/LeoFrizzy28/selecta-photo"
 COPY --from=python /opt/venv /opt/venv
 # Utente senza privilegi. Con --user "$(id -u):$(id -g)" (consigliato) il container scrive come
-# l'utente del computer: cartella dati e Selecta_selezione vanno montate da cartelle sue.
+# l'utente del computer: cartella dati e Selecta_selection vanno montate da cartelle sue.
 RUN useradd --system --uid 10001 --home-dir /data --no-create-home selecta \
     && mkdir -p /data /photos && chown 10001:10001 /data
 ENV PATH=/opt/venv/bin:$PATH \

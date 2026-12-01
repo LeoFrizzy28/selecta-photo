@@ -1,7 +1,7 @@
 """Prova manuale dell'esportazione contro un server Selecta già avviato (Fase 12).
 
 Serve per le verifiche che i test automatici non coprono: Docker (cartella delle foto in sola
-lettura con `Selecta_selezione` montata scrivibile) e chiavette o dischi FAT/exFAT (nessun hard
+lettura con `Selecta_selection` montata scrivibile) e chiavette o dischi FAT/exFAT (nessun hard
 link: con `--mode hardlink` deve scattare il ripiego sulla copia con l'avviso `fallback_copy`).
 
     python scripts/prova_esportazione.py --url http://127.0.0.1:8000 --folder /percorso/foto \

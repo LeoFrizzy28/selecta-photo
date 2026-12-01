@@ -82,7 +82,7 @@ def sessione(app_client, tmp_path):
 
 
 def jpeg_snapshot(cartella: Path) -> dict[str, tuple]:
-    """SHA-256, mtime (ns) e dimensione di OGNI JPEG, originali e copie in Selecta_selezione."""
+    """SHA-256, mtime (ns) e dimensione di OGNI JPEG, originali e copie in Selecta_selection."""
     out = {}
     for p in sorted(cartella.rglob("*")):
         if p.suffix.lower() in (".jpg", ".jpeg") and p.is_file():
@@ -309,7 +309,7 @@ def test_xmp_rifiuta_collegamenti_simbolici(sessione, tmp_path):
     assert (cartella / "DSC_0001.JPG.xmp").is_symlink()
 
 
-def test_xmp_selecta_selezione_collegamento_simbolico(sessione, tmp_path):
+def test_xmp_selecta_selection_collegamento_simbolico(sessione, tmp_path):
     app, client, sid, cartella = sessione
     altrove = tmp_path / "altrove"
     altrove.mkdir()

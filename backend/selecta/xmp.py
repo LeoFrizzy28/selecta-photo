@@ -6,7 +6,7 @@ La corrispondenza tra decisione e stelle/etichetta è una sola costante: `XMP_MA
 Il flag «Pick» di Lightroom non passa dall'XMP e non si usa.
 
 Dove: accanto agli originali (nella loro cartella, dentro la cartella della sessione e fuori
-da `Selecta_selezione`) e accanto alle copie o hard link in `Selecta_selezione` (anche nelle
+da `Selecta_selection`) e accanto alle copie o hard link in `Selecta_selection` (anche nelle
 sottocartelle delle scene). Una copia si riconosce dal nome (quello originale, con
 l'eventuale suffisso `_1`, `_2`...) e dal contenuto identico all'originale (stesso file per
 gli hard link, altrimenti dimensione e SHA-256).
@@ -18,7 +18,7 @@ ed estensione diversa nella stessa cartella avrebbero lo stesso XMP: si saltano 
 
 Regole di sicurezza (riusano quelle dell'esportazione, `export.py`):
 - i JPEG non si aprono mai in scrittura. Gli originali si controllano con `lstat` e si aprono
-  solo in lettura (`O_RDONLY`) per calcolarne l'hash quando una copia in Selecta_selezione non
+  solo in lettura (`O_RDONLY`) per calcolarne l'hash quando una copia in Selecta_selection non
   è un hard link; le copie si aprono solo in lettura per riconoscerle. La data di modifica non
   cambia;
 - un XMP esistente si sovrascrive SOLO se l'ha scritto Selecta: `xmp:CreatorTool="Selecta"` e
@@ -49,7 +49,7 @@ from .config import Config
 from .db import connect, touch_session
 from .decisions import fail, review_state
 from .export import (
-    SELECTION_DIR,
+    EXPORT_DIR_NAME,
     TMP_PREFIX,
     TMP_RE,
     ExportError,
@@ -222,7 +222,7 @@ _SUFFIX_RE = re.compile(r"^(.*)_\d+(\.[^.]*)?$")
 
 
 def _base_names(name: str) -> set[str]:
-    """Nomi originali possibili di un file di Selecta_selezione (con o senza suffisso `_N`)."""
+    """Nomi originali possibili di un file di Selecta_selection (con o senza suffisso `_N`)."""
     out = {name}
     m = _SUFFIX_RE.match(name)
     if m and m.group(1):
@@ -242,7 +242,7 @@ class _Session:
         self.dirs: dict[tuple[str, str], _Dir] = {}
         self.cleaned: set[tuple[str, str]] = set()  # cartelle già ripulite dai temporanei
         self.result = Result()
-        self.dest_path = os.path.join(self.root, SELECTION_DIR)
+        self.dest_path = os.path.join(self.root, EXPORT_DIR_NAME)
         self.dest_exists = os.path.lexists(self.dest_path)
         self.dest_real: str | None = None
         self.dest_ok = False
@@ -262,7 +262,7 @@ class _Session:
 
     def _open_original_dir(self, parent: str) -> _Dir:
         """Cartella di un originale: senza seguire collegamenti, dentro la cartella della
-        sessione e fuori da Selecta_selezione, verificata dopo l'apertura."""
+        sessione e fuori da Selecta_selection, verificata dopo l'apertura."""
         d = _Dir.open(parent)
         try:
             real = os.path.realpath(parent)
@@ -329,7 +329,7 @@ class _Session:
         return self._without_conflicts(targets)
 
     def _copy_targets(self, kept: list[Source], marks: dict[int, str]) -> list[Target]:
-        """XMP delle copie: file di Selecta_selezione (e delle sottocartelle delle scene) con il
+        """XMP delle copie: file di Selecta_selection (e delle sottocartelle delle scene) con il
         nome dell'originale (anche con suffisso) e lo stesso contenuto."""
         if not self.dest_ok or not kept:
             return []
@@ -433,7 +433,7 @@ class _Session:
                 d = self.folder(t.folder)
                 if write and t.folder not in self.cleaned:
                     # Temporanei di una scrittura interrotta. Accanto agli originali (cartella
-                    # dell'utente) solo se il contenuto è un nostro XMP; in Selecta_selezione
+                    # dell'utente) solo se il contenuto è un nostro XMP; in Selecta_selection
                     # come l'esportazione.
                     if t.folder[0] == "o":
                         _clean_own_xmp_temps(d, self.cfg.xmp.max_existing_kb * 1024)

@@ -39,7 +39,7 @@ from selecta.app import create_app  # noqa: E402
 
 SAME = {"Sec-Fetch-Site": "same-origin"}
 CROSS = {"Sec-Fetch-Site": "cross-site", "Origin": "http://evil.example"}
-SEL = "Selecta_selezione"
+SEL = "Selecta_selection"
 HUGE = 2**63
 PUT_OK = {"session_id": 1, "decisions": [{"photo_id": 1, "choice": "keep"}]}
 
@@ -85,7 +85,7 @@ def snapshot(cartella: Path, escludi=SEL) -> dict[str, tuple]:
 
 
 def originale(cartella: Path, nome: str) -> Path:
-    """L'originale con quel nome (fuori da Selecta_selezione)."""
+    """L'originale con quel nome (fuori da Selecta_selection)."""
     (p,) = [x for x in cartella.rglob(nome) if SEL not in x.relative_to(cartella).parts]
     return p
 
@@ -212,7 +212,7 @@ def test_flusso_completo_dalla_cartella_ai_preferiti(sessione, caplog):
     for testo in (json.dumps(out), json.dumps(st), caplog.text):
         assert K_ANT not in testo
 
-    # eliminazione: i file dell'utente restano identici (compresa Selecta_selezione)
+    # eliminazione: i file dell'utente restano identici (compresa Selecta_selection)
     tutto = snapshot(cartella, escludi=None)
     d = client.delete(f"/api/sessions/{sid}")
     assert d.status_code == 200
@@ -308,7 +308,7 @@ def test_esportazione_non_modifica_gli_originali_e_ha_i_nomi_originali(sessione)
     for p in (cartella / SEL).iterdir():
         orig = originale(cartella, p.name)
         assert p.read_bytes() == orig.read_bytes()
-    # nessun file temporaneo rimasto, nessun file fuori da Selecta_selezione
+    # nessun file temporaneo rimasto, nessun file fuori da Selecta_selection
     assert not [p for p in (cartella / SEL).iterdir() if p.name.startswith(".selecta-tmp")]
     fuori = [p for p in cartella.rglob("*") if SEL not in p.relative_to(cartella).parts]
     assert {str(p.relative_to(cartella)) for p in fuori} == set(prima)
@@ -391,7 +391,7 @@ def test_hard_link_su_altro_disco_ripiega_sulla_copia_con_avviso(sessione, monke
     assert snapshot(cartella) == prima
 
 
-def test_selecta_selezione_collegamento_simbolico_rifiutata(sessione, tmp_path):
+def test_selecta_selection_collegamento_simbolico_rifiutata(sessione, tmp_path):
     _, client, sid, cartella = sessione
     fuori = tmp_path / "altrove"
     fuori.mkdir()
@@ -471,15 +471,15 @@ def test_nulla_da_esportare_non_crea_la_cartella(sessione):
     assert not (cartella / SEL).exists()
 
 
-def test_la_nuova_analisi_ignora_selecta_selezione(app_client, tmp_path):
+def test_la_nuova_analisi_ignora_selecta_selection(app_client, tmp_path):
     app, client = app_client
     cartella = crea_cartella(tmp_path / "foto")
     sid = importa(client, cartella)
     esporta(client, sid)
     # anche in sottocartelle e con maiuscole diverse
     _save(_noise(7), cartella / "sotto" / SEL / "x.JPG")
-    _save(_noise(8), cartella / "SELECTA_SELEZIONE" / "y.JPG")
-    _save(_noise(9), cartella / "selecta_selezione" / "annidata" / "z.JPG")
+    _save(_noise(8), cartella / "SELECTA_SELECTION" / "y.JPG")
+    _save(_noise(9), cartella / "selecta_selection" / "annidata" / "z.JPG")
     nuova = importa(client, cartella)
     assert client.get(f"/api/sessions/{nuova}").json()["total"] == 6
     nomi_nuova = {f["name"] for f in foto(client, nuova).values()}
@@ -872,3 +872,115 @@ def test_esportazione_senza_descrittori_di_cartella(sessione, monkeypatch, tmp_p
     fuori.mkdir()
     (cartella / SEL).symlink_to(fuori, target_is_directory=True)
     assert esporta(client, sid).status_code == 409 and list(fuori.iterdir()) == []
+
+
+# ---------- cartella di esportazione: nome nuovo e nome delle versioni di prova ----------
+
+VECCHIA = "Selecta_selezione"  # scanner.LEGACY_EXPORT_DIR_NAMES
+
+
+def stato_cartella(d: Path) -> dict[str, tuple]:
+    """Hash, mtime, inode e dimensione di ogni voce sotto `d` (compresa `d`)."""
+    out = {".": ("dir", d.stat().st_ino, d.stat().st_mtime_ns)}
+    for p in sorted(d.rglob("*")):
+        st = p.lstat()
+        dati = hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else "dir"
+        out[str(p.relative_to(d))] = (dati, st.st_ino, st.st_mtime_ns, st.st_size)
+    return out
+
+
+def crea_vecchia(cartella: Path) -> Path:
+    vecchia = cartella / VECCHIA
+    _save(_noise(41), vecchia / "DSC_0001.JPG")
+    _save(_noise(42), vecchia / "scena-001" / "DSC_0003.JPG")
+    (vecchia / "Selecta_preferiti.txt").write_text("DSC_0001.JPG\n", "utf-8")
+    return vecchia
+
+
+def test_nome_della_cartella_definito_una_volta():
+    from selecta import scanner, xmp
+
+    assert scanner.EXPORT_DIR_NAME == "Selecta_selection"
+    assert scanner.LEGACY_EXPORT_DIR_NAMES == ("Selecta_selezione",)
+    assert export.EXPORT_DIR_NAME is scanner.EXPORT_DIR_NAME
+    assert xmp.EXPORT_DIR_NAME is scanner.EXPORT_DIR_NAME
+    # il frontend usa lo stesso nome (texts.ts, EXPORT_DIR)
+    testi = (Path(__file__).parents[1] / "frontend" / "src" / "texts.ts").read_text("utf-8")
+    assert f"export const EXPORT_DIR = '{scanner.EXPORT_DIR_NAME}'" in testi
+    # il nome vecchio compare nel backend solo come costante
+    for f in (Path(__file__).parents[1] / "backend" / "selecta").rglob("*.py"):
+        n = f.read_text("utf-8").count(VECCHIA)
+        assert n == (1 if f.name == "scanner.py" else 0), f.name
+
+
+def test_scansione_ignora_la_cartella_nuova_e_la_vecchia(tmp_path):
+    from selecta import scanner
+
+    d = tmp_path / "foto"
+    _save(_noise(1), d / "a.jpg")
+    _save(_noise(2), d / "sotto" / "b.jpg")
+    for nome in (SEL, VECCHIA, SEL.upper(), VECCHIA.lower()):
+        _save(_noise(3), d / nome / "c.jpg")
+        _save(_noise(4), d / "sotto" / nome / "scene-001" / "d.jpg")
+    assert sorted(p.name for p in scanner.scan_photos(d)) == ["a.jpg", "b.jpg"]
+    conteggio = scanner.count_jpegs_bounded(
+        d, True, max_seconds=10, max_entries=10_000, max_count=1000
+    )
+    assert conteggio == (2, False)
+    assert scanner.is_export_dir_name("selecta_SELECTION")
+    assert scanner.is_export_dir_name("SELECTA_SELEZIONE")
+    assert not scanner.is_export_dir_name("Selecta")
+
+
+def test_importazione_ignora_la_vecchia_cartella(app_client, tmp_path):
+    _, client = app_client
+    cartella = crea_cartella(tmp_path / "foto")
+    crea_vecchia(cartella)
+    sid = importa(client, cartella)
+    assert client.get(f"/api/sessions/{sid}").json()["total"] == 6
+    for r in righe("SELECT path FROM photos WHERE session_id = ?", sid):
+        assert VECCHIA not in r["path"]
+
+
+def test_esportazione_scrive_solo_nella_nuova_e_non_tocca_la_vecchia(sessione):
+    _, client, sid, cartella = sessione
+    vecchia = crea_vecchia(cartella)
+    prima = stato_cartella(vecchia)
+    anteprima = client.get(f"/api/sessions/{sid}/export/preview").json()
+    assert anteprima["destination_exists"] is False  # la vecchia non conta come destinazione
+    r = esporta(client, sid, structure="scenes", text_list=True, csv=True)
+    assert r.status_code == 200 and r.json()["ok"], r.text
+    nuova = cartella / SEL
+    assert nuova.is_dir() and any(p.name.startswith("scene-") for p in nuova.iterdir())
+    assert (nuova / "Selecta_favorites.txt").is_file()
+    assert stato_cartella(vecchia) == prima  # nessuna migrazione, spostamento o cancellazione
+    # XMP: accanto agli originali e alle copie nuove, mai nella vecchia cartella
+    assert client.post(f"/api/sessions/{sid}/xmp").status_code == 200
+    assert any(p.suffix == ".xmp" for p in nuova.rglob("*"))
+    assert stato_cartella(vecchia) == prima
+    # apri cartella: solo la nuova
+    assert client.post(f"/api/sessions/{sid}/export/open").json()["path"].endswith(SEL)
+
+
+def test_eliminare_la_sessione_non_tocca_nessuna_delle_due(sessione):
+    _, client, sid, cartella = sessione
+    vecchia = crea_vecchia(cartella)
+    assert esporta(client, sid).status_code == 200
+    nuova = stato_cartella(cartella / SEL)
+    prima = stato_cartella(vecchia)
+    assert client.delete(f"/api/sessions/{sid}").status_code == 200
+    assert stato_cartella(cartella / SEL) == nuova
+    assert stato_cartella(vecchia) == prima
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="collegamenti simbolici")
+def test_vecchia_cartella_collegamento_non_seguita(sessione, tmp_path):
+    """Una vecchia Selecta_selezione che è un collegamento non conta: l'esportazione va nella
+    nuova e non scrive nulla oltre il collegamento."""
+    _, client, sid, cartella = sessione
+    fuori = tmp_path / "altrove"
+    fuori.mkdir()
+    (cartella / VECCHIA).symlink_to(fuori, target_is_directory=True)
+    assert esporta(client, sid).status_code == 200
+    assert list(fuori.iterdir()) == []
+    assert (cartella / SEL).is_dir() and not (cartella / SEL).is_symlink()

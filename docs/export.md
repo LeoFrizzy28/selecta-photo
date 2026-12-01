@@ -1,9 +1,13 @@
 # Exporting the selected photos
 
 `POST /api/sessions/{id}/export` copies (or hard-links) the kept photos into the
-`Selecta_selezione` subfolder of the imported folder. Together with the XMP files
+`Selecta_selection` subfolder of the imported folder. Together with the XMP files
 ([xmp-and-learning.md](xmp-and-learning.md)) it is the only place where Selecta writes into your
-photo folder. Code: `backend/selecta/export.py`.
+photo folder. Code: `backend/selecta/export.py`; the folder name is defined once, in
+`backend/selecta/scanner.py` (`EXPORT_DIR_NAME`).
+
+> Earlier test builds used a folder named Selecta_selezione; Selecta still ignores it when
+> scanning and never modifies it.
 
 ## Which photos
 
@@ -32,7 +36,7 @@ request.
 
 ## Safety rules
 
-- **Destination**: `<session folder from the database>/Selecta_selezione`. If it exists and is a
+- **Destination**: `<session folder from the database>/Selecta_selection`. If it exists and is a
   symbolic link (or a Windows junction) → 409 `destination_is_symlink`. The folder is opened with
   `O_NOFOLLOW` and every operation uses that descriptor (`dir_fd`): a swap after the check cannot
   lead outside. Where `dir_fd` is not available (Windows), paths are used: the folder stays open
@@ -42,7 +46,7 @@ request.
   it changed, the export stops: 409 `destination_changed`, nothing written outside. This branch is
   tested on Linux by forcing it; it has not been tested on a real Windows machine.
 - **Sources**: regular files, not symbolic links; the resolved path must be inside the session
-  folder and outside `Selecta_selezione`; opened read-only with `O_NOFOLLOW` and `O_NONBLOCK` (a
+  folder and outside `Selecta_selection`; opened read-only with `O_NOFOLLOW` and `O_NONBLOCK` (a
   FIFO put in place of the photo does not block the export: it is rejected as `source_changed`)
   and identity check (device and inode). Otherwise the file is skipped and listed in `rejected`
   with a fixed reason (`source_is_symlink`, `source_outside_folder`, `source_missing`, ...).
@@ -64,7 +68,7 @@ request.
   back to check + `os.rename`, with a minimal race window (on Windows `os.rename` never
   overwrites); any other error fails that file (`write_failed`). After a crash or power loss a
   temporary file `.selecta-tmp-<16 hex digits>` may remain: the next export removes it (only
-  regular files with that exact name, in `Selecta_selezione` and in the `scene-NNN` subfolders).
+  regular files with that exact name, in `Selecta_selection` and in the `scene-NNN` subfolders).
   For this reason only one export at a time runs per folder, even across sessions.
 - **Hard links**: `os.link(..., follow_symlinks=False)` to the originals; after linking, Selecta
   checks that the created name really is that inode (otherwise it is removed and rejected). If
@@ -86,17 +90,17 @@ request.
   `--mode hardlink` both **exFAT** and **FAT32** answer `fallback_copy: true`, the exported files
   are identical to the originals (`cmp`), no `.selecta-tmp-…` files remain, and a second export
   recognises the file already present (`skipped_identical`) without overwriting. Same result in
-  Docker, where `Selecta_selezione` is a separate mount (another device). Script to repeat the
+  Docker, where `Selecta_selection` is a separate mount (another device). Script to repeat the
   test: `scripts/prova_esportazione.py`. Not yet tested on a real SD card or USB stick, nor on
   Windows or macOS.
 - **Originals**: never moved, renamed, opened for writing or modified (tested with hash, mtime
   and size before and after).
 - **List and CSV** (`Selecta_favorites.txt`, `Selecta_favorites.csv`): written in
-  `Selecta_selezione` with the same rules (identical → skipped, different → suffix). The CSV is
+  `Selecta_selection` with the same rules (identical → skipped, different → suffix). The CSV is
   UTF-8 with BOM, quotes commas and quotation marks, and is protected against formula injection:
   cells starting with `=`, `+`, `-`, `@` (also the full-width variants and after leading spaces),
   tab, CR or LF are prefixed with an apostrophe. Both files list the name under which the file
-  really sits in `Selecta_selezione` (with the `_1` suffix, if any; with the per-scene structure
+  really sits in `Selecta_selection` (with the `_1` suffix, if any; with the per-scene structure
   `scene-001/name.jpg`), never absolute paths.
 - **Concurrency**: one export at a time per session and per folder: 409 `export_running` if the
   running operation belongs to the same session, 409 `folder_busy` if it belongs to another
@@ -110,7 +114,7 @@ request.
   symbolic links rejected, originals never modified).
 - For a **RAW+JPEG pair** the companion JPEG is exported too, in the same folder (also with the
   per-scene structure). **The RAW and the JPEG always keep the same name** in
-  `Selecta_selezione` as well (Lightroom and darktable recognise the pair by name): on a conflict
+  `Selecta_selection` as well (Lightroom and darktable recognise the pair by name): on a conflict
   on either of them, the first free `_n` suffix is chosen for **both** (`IMG_1_1.CR2` and
   `IMG_1_1.jpg`); a file already present and identical counts as free, so running again creates
   no duplicates. A companion already exported is reused only with the same suffix as the RAW. The
@@ -142,7 +146,7 @@ writes nothing.
 ## Open folder
 
 `POST /api/sessions/{id}/export/open` receives no path: it only opens the session's
-`Selecta_selezione` (xdg-open / open / `os.startfile`, launched as an argument list, never
+`Selecta_selection` (xdg-open / open / `os.startfile`, launched as an argument list, never
 through a shell). If the program is missing it answers `{"opened": false, "path": ...}` without an
 error. 409 if the folder is missing or is a link.
 
@@ -150,7 +154,7 @@ error. 409 if the folder is missing or is a link.
 
 `DELETE /api/sessions/{id}` deletes database rows (cascading) and the cached previews that no
 other session uses; every file to delete must be in `<app data>/cache/previews`, be a regular
-file and not a link. It never opens your photo folder: `Selecta_selezione` and the XMP files stay
+file and not a link. It never opens your photo folder: `Selecta_selection` and the XMP files stay
 where they are. 409 if an import, local analysis, AI evaluation or export is running.
 
 ## Statistics

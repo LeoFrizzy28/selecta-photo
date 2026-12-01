@@ -13,6 +13,6 @@
 - [ ] No API key, `config.toml`, database or personal photo in the files or in the logs
 - [ ] No network requests in the tests (simulated providers)
 - [ ] The server stays on `127.0.0.1` only; no telemetry
-- [ ] Originals are not modified; Selecta writes only to `Selecta_selezione` and XMP files
+- [ ] Originals are not modified; Selecta writes only to `Selecta_selection` and XMP files
 - [ ] New dependencies explained and locks updated (`scripts/aggiorna_lock.py`)
 - [ ] Interface texts in English in `frontend/src/texts.ts`; documentation updated

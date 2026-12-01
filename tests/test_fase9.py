@@ -862,12 +862,12 @@ def test_stima_dalla_cartella_conta_i_jpeg(app_client):
     _, client = app_client
     cartella = cfgmod.data_dir() / "uscita"
     (cartella / "sotto").mkdir(parents=True)
-    (cartella / "Selecta_selezione").mkdir()
+    (cartella / "Selecta_selection").mkdir()
     for i in range(7):
         _jpeg_vero(cartella / f"a{i}.jpg")
     for i in range(5):
         _jpeg_vero(cartella / "sotto" / f"b{i}.JPEG")
-    _jpeg_vero(cartella / "Selecta_selezione" / "c.jpg")  # ignorata sempre
+    _jpeg_vero(cartella / "Selecta_selection" / "c.jpg")  # ignorata sempre
     (cartella / "note.txt").write_text("x")
     r = client.get(
         "/api/estimate/folder",

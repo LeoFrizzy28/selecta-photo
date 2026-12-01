@@ -1,8 +1,8 @@
-"""Esportazione dei preferiti nella sottocartella `Selecta_selezione` (Fase 8).
+"""Esportazione dei preferiti nella sottocartella `Selecta_selection` (Fase 8).
 
 È il codice più delicato del progetto: scrive nella cartella dell'utente. Regole:
 
-- Destinazione: sempre e solo `<cartella della sessione>/Selecta_selezione`. Il percorso viene
+- Destinazione: sempre e solo `<cartella della sessione>/Selecta_selection`. Il percorso viene
   dal database, mai dalla richiesta. Se esiste ed è un collegamento simbolico (o una giunzione
   di Windows) si rifiuta (409). La cartella si apre senza seguire collegamenti (`O_NOFOLLOW`) e
   tutte le operazioni usano quel descrittore (`dir_fd`), così uno scambio dopo il controllo non
@@ -24,7 +24,7 @@
   cioè FAT/exFAT, ripiega su un controllo + `os.rename`: finestra di gara minima; qualsiasi
   altro errore ferma la scrittura di quel file.) I temporanei rimasti da un'esportazione
   interrotta (crash, spegnimento) si tolgono all'inizio dell'esportazione successiva.
-- Elenco e CSV riportano il nome con cui il file sta davvero in `Selecta_selezione` (con il
+- Elenco e CSV riportano il nome con cui il file sta davvero in `Selecta_selection` (con il
   suffisso, se c'è, e la sottocartella della scena).
 - Hard link: se fallisce (altro disco, file system che non lo supporta, permessi) ripiega sulla
   copia e lo segnala (`fallback_copy`).
@@ -56,11 +56,10 @@ from .config import ExportConfig
 from .db import connect, touch_session
 from .decisions import fail, review_state
 from .evaluation import session_results
-from .scanner import EXCLUDED_DIR
+from .scanner import EXPORT_DIR_NAME
 from .security import require_same_origin
 from .sessions import RowId
 
-SELECTION_DIR = EXCLUDED_DIR  # «Selecta_selezione»
 TEXT_LIST_NAME = "Selecta_favorites.txt"
 CSV_NAME = "Selecta_favorites.csv"
 TMP_PREFIX = ".selecta-tmp-"
@@ -316,8 +315,8 @@ def _ident(st: os.stat_result) -> tuple[int, int]:
 
 
 def open_destination(root: str, create: bool) -> _Dir | None:
-    """Apre `<root>/Selecta_selezione`. 409 se è un collegamento. None se manca e `create` è no."""
-    dest = os.path.join(root, SELECTION_DIR)
+    """Apre `<root>/Selecta_selection`. 409 se è un collegamento. None se manca e `create` è no."""
+    dest = os.path.join(root, EXPORT_DIR_NAME)
     try:
         st = os.lstat(dest)
     except FileNotFoundError:
@@ -487,7 +486,7 @@ def _free_or_same(d: _Dir, name: str, src: Source, chunk: int) -> bool:
 def _pair_suffix(d: _Dir, main: Source, companion: Source, cfg: ExportConfig) -> int:
     """(Fase 11) Primo suffisso libero per ENTRAMBI i file di una coppia RAW+JPEG.
 
-    Il RAW e il JPEG compagno devono avere lo stesso nome anche in `Selecta_selezione`
+    Il RAW e il JPEG compagno devono avere lo stesso nome anche in `Selecta_selection`
     (Lightroom e darktable riconoscono la coppia dal nome): un conflitto su uno dei due sposta
     tutti e due allo stesso suffisso. Un file già presente e identico conta come libero.
     """
@@ -751,7 +750,7 @@ def session_reserved(session_id: int):
 def _clean_temps(d: _Dir) -> int:
     """Toglie i temporanei `.selecta-tmp-<16 esadecimali>` rimasti da un'esportazione interrotta.
 
-    Solo file regolari con quel nome esatto. Si usa solo dentro `Selecta_selezione` (e le
+    Solo file regolari con quel nome esatto. Si usa solo dentro `Selecta_selection` (e le
     sottocartelle delle scene): l'esportazione e, per gli XMP delle copie, `xmp.py`. Nelle
     cartelle degli originali `xmp.py` usa `_clean_own_xmp_temps`, che toglie un temporaneo solo
     se il contenuto è un XMP scritto da Selecta. Nessun'altra operazione sulla stessa cartella
@@ -870,7 +869,7 @@ def preview(conn, session_id: int, cfg, mode: str, raw_only: bool = False) -> di
     """Anteprima dell'operazione: quanti file, quanto spazio, se la cartella esiste già."""
     root = _root_real(_session_folder(conn, session_id))
     sources, rejected, state = plan_sources(conn, session_id, cfg, raw_only)
-    dest = os.path.join(root, SELECTION_DIR)
+    dest = os.path.join(root, EXPORT_DIR_NAME)
     exists = os.path.lexists(dest)
     if exists and _is_link_or_junction(dest):
         raise ExportError(409, "destination_is_symlink")
@@ -933,7 +932,7 @@ def _run_locked(conn, session_id, cfg, root, sources, rejected_names, state, opt
     try:
         _clean_all_temps(dest, ecfg)
         dest_real = os.path.realpath(dest.path)
-        done: list[tuple[Source, str]] = []  # (foto, percorso in Selecta_selezione)
+        done: list[tuple[Source, str]] = []  # (foto, percorso in Selecta_selection)
         subdirs: dict[int, _Dir] = {}
         # Fase 11: coppie RAW+JPEG. Il compagno segue il suffisso scelto per il RAW.
         companions = {s.photo_id: s for s in sources if s.companion}
@@ -1062,7 +1061,7 @@ def _write_lists(conn, session_id, dest, done, state, text, as_csv, ecfg, count)
         r = ai.get(s.photo_id) or {}
         rows.append(
             {
-                "file": exported_as,  # il nome reale in Selecta_selezione, non l'originale
+                "file": exported_as,  # il nome reale in Selecta_selection, non l'originale
                 "scene": s.group_index,
                 "ai_score": r.get("score"),
                 "sharpness": m.get("sharpness"),
@@ -1212,7 +1211,7 @@ def export_preview(
 
 @router.post("/{session_id}/export/open")
 def export_open(session_id: RowId) -> dict:
-    """Apre la `Selecta_selezione` di questa sessione (nessun percorso dalla richiesta)."""
+    """Apre la `Selecta_selection` di questa sessione (nessun percorso dalla richiesta)."""
     conn = connect()
     try:
         folder = _session_folder_or_404(conn, session_id)
@@ -1226,7 +1225,7 @@ def export_open(session_id: RowId) -> dict:
     if d is None:
         raise fail(409, "destination_missing")
     d.close()
-    path = os.path.join(root, SELECTION_DIR)
+    path = os.path.join(root, EXPORT_DIR_NAME)
     return {"opened": open_in_file_manager(path), "path": path}
 
 

@@ -148,7 +148,7 @@ def vicino(a, b, tol=40) -> bool:
 
 
 def impronta(cartella: Path) -> dict[str, tuple]:
-    """SHA-256, mtime (ns) e dimensione di ogni RAW e JPEG fuori da Selecta_selezione."""
+    """SHA-256, mtime (ns) e dimensione di ogni RAW e JPEG fuori da Selecta_selection."""
     out = {}
     for p in sorted(cartella.rglob("*")):
         if SEL in p.relative_to(cartella).parts or not p.is_file() or p.is_symlink():
@@ -209,7 +209,7 @@ def test_estensioni_raw_senza_distinzione_tra_maiuscole():
     assert not raw.is_raw_name("a.tif") and not raw.is_raw_name("a.xmp")
 
 
-def test_scansione_raw_ignora_selecta_selezione_e_nascosti(tmp_path):
+def test_scansione_raw_ignora_selecta_selection_e_nascosti(tmp_path):
     d = tmp_path / "f"
     for rel in ("a.CR2", "b.nef", "c.jpg", ".nascosto.CR2", f"{SEL}/d.CR2", "sotto/e.DNG"):
         (d / rel).parent.mkdir(parents=True, exist_ok=True)
