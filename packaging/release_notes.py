@@ -17,6 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from targets import MAIN_TARGETS, TARGETS  # noqa: E402
+from version_check import normalize  # noqa: E402
 
 
 def load_reports(folder: Path) -> dict[str, dict]:
@@ -44,8 +45,14 @@ def main(version: str, folder: Path) -> str:
     sources = sorted(p.name for p in folder.glob("libraw-*-source-*.tar.gz"))
     source_list = ", ".join(f"`{s}`" for s in sources) or "(see THIRD_PARTY_LICENSES.txt)"
     intel = reports["macos-x86_64"]
+    prerelease = ""
+    if normalize(version)[1]:
+        prerelease = (
+            "\n**This is a pre-release** (release candidate) for testing: it is not the final "
+            "version. The Python package is published only to TestPyPI, not to PyPI.\n"
+        )
     return f"""Selecta {version}: local, open-source AI photo culling.
-
+{prerelease}
 ## Downloads
 
 | File | System | Bundled Python | RAW support |

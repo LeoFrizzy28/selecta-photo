@@ -717,6 +717,19 @@ def test_spec_senza_console_e_app_macos():
     assert entry.index("freeze_support()") < entry.index("from selecta.cli import main")
 
 
+def test_note_di_rilascio_prerelease_solo_per_le_rc(tmp_path):
+    sys.path.insert(0, str(ROOT / "packaging"))
+    import release_notes
+    import targets
+
+    for t, d in targets.TARGETS.items():
+        rep = {"target": t, "python": d["python"], "rawpy": "0.28.0", "libraw": "0.22.2"}
+        (tmp_path / f"build-{t}.json").write_text(json.dumps(rep))
+    rc = release_notes.main("1.0.0rc2", tmp_path)
+    assert "pre-release" in rc and "TestPyPI" in rc
+    assert "pre-release" not in release_notes.main("1.0.0", tmp_path)
+
+
 def test_note_di_rilascio_spiegano_il_doppio_clic(tmp_path):
     sys.path.insert(0, str(ROOT / "packaging"))
     import release_notes
@@ -725,7 +738,7 @@ def test_note_di_rilascio_spiegano_il_doppio_clic(tmp_path):
     for t, d in targets.TARGETS.items():
         rep = {"target": t, "python": d["python"], "rawpy": "0.28.0", "libraw": "0.22.2"}
         (tmp_path / f"build-{t}.json").write_text(json.dumps(rep))
-    note = release_notes.main("1.0.0rc1", tmp_path)
+    note = release_notes.main("1.0.0rc2", tmp_path)
     for testo in (
         "double-click",
         "selecta.exe",
@@ -733,7 +746,7 @@ def test_note_di_rilascio_spiegano_il_doppio_clic(tmp_path):
         "selecta.desktop",
         "Quit Selecta",
         "instance.json",
-        "com.apple.quarantine selecta-1.0.0rc1-macos-*/Selecta.app",
+        "com.apple.quarantine selecta-1.0.0rc2-macos-*/Selecta.app",
         "applications menu",  # voce facoltativa su Linux, solo con consenso
         "selecta --uninstall-launcher",
     ):
@@ -964,7 +977,7 @@ def test_browser_non_aperto_allunga_l_attesa():
     "riga",
     [
         "Selecta is already running at http://127.0.0.1:8000/: opening it",
-        "Selecta 1.0.0rc1 is running at http://127.0.0.1:8000/",
+        "Selecta 1.0.0rc2 is running at http://127.0.0.1:8000/",
         "Could not open the browser: open http://127.0.0.1:8000/ by hand",
         "Notification: (http://localhost:8000/).",
     ],

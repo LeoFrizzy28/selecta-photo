@@ -394,7 +394,7 @@ has builds for every system and is in full maintenance until October 2027. **Dec
 macOS Intel uses **3.13.17**, because rawpy 0.25.1 (the only one with macOS x86_64 wheels) has no
 wheels for Python 3.14. The package still supports Python 3.12+; CI runs the whole suite on 3.12
 and on 3.14.10, and the Docker image uses 3.14.10 too. The Python version of each binary appears
-in `selecta --version` ("selecta 1.0.0rc1 (Python 3.14.10)"), in the workflow's build summary
+in `selecta --version` ("selecta 1.0.0rc2 (Python 3.14.10)"), in the workflow's build summary
 (job summary and `build-<system>.json`) and in the release notes; the smoke test compares it with
 the declared one and the release notes stop if the three main systems do not match.
 
@@ -663,7 +663,7 @@ the notes of every Release (`packaging/release_notes.py`).
 Workflow `release.yml`, jobs in this order:
 
 1. **`version`**: `packaging/version_check.py` reads the version from `pyproject.toml`,
-   normalises it (PEP 440: `1.0.0-rc1` → `1.0.0rc1`), compares it with the tag and says whether it
+   normalises it (PEP 440: `1.0.0-rc2` → `1.0.0rc2`), compares it with the tag and says whether it
    is a **pre-release** (aN, bN, rcN, devN). Formats other than `X.Y.Z[rcN]` stop the workflow.
 2. **`executable`** (four systems, artifacts `executable-<system>`) and **`package`** (sdist and
    wheel with the frontend, artifact `python-package`). Each artifact contains the files
@@ -684,15 +684,15 @@ To verify a download: `sha256sum -c SHA256SUMS --ignore-missing`. Permissions: `
 for the whole workflow; `contents: write` only for `release`, `id-token: write` only for
 `testpypi` and `pypi`.
 
-**Test without releasing.** The version in `pyproject.toml` is **`1.0.0rc1`**, the PEP 440 form of
-the test tag **`v1.0.0-rc1`** (`version_check.py` treats them as equal). With that tag the Release
-is marked "pre-release", the archives are named `selecta-1.0.0rc1-<system>.*` and the package goes
+**Test without releasing.** The version in `pyproject.toml` is **`1.0.0rc2`**, the PEP 440 form of
+the test tag **`v1.0.0-rc2`** (`version_check.py` treats them as equal). With that tag the Release
+is marked "pre-release", the archives are named `selecta-1.0.0rc2-<system>.*` and the package goes
 to **TestPyPI** (job `testpypi`); the `pypi` job does not start and, if it did, would stop at
-`version_check.py --require-final`. Checked locally on 28/11/2026: `--tag v1.0.0-rc1` →
-`version=1.0.0rc1 prerelease=true`; with `--require-final` → error; `/api/health` and
-`selecta --version` show `1.0.0rc1`. After the test, delete the test Release and tag. On TestPyPI
+`version_check.py --require-final`. Checked locally on 01/12/2026: `--tag v1.0.0-rc2` →
+`version=1.0.0rc2 prerelease=true`; with `--require-final` → error; `/api/health` and
+`selecta --version` show `1.0.0rc2`. After the test, delete the test Release and tag. On TestPyPI
 an uploaded version cannot be uploaded again with the same number: for a second test use
-`1.0.0rc2` in `pyproject.toml` and the tag `v1.0.0-rc2`.
+`1.0.0rc3` in `pyproject.toml` and the tag `v1.0.0-rc3`.
 
 **Final version** (after testing the rc):
 
@@ -704,7 +704,7 @@ an uploaded version cannot be uploaded again with the same number: for a second 
    Release is a normal one (not a pre-release) and **the `pypi` job runs**, publishing to the real
    PyPI after the manual approval of the `pypi` environment (the `testpypi` job does not start);
 4. if the tag and `pyproject.toml` do not match (for example tag `v1.0.0` with the version still
-   `1.0.0rc1`) the workflow stops at the first job, before building or publishing anything.
+   `1.0.0rc2`) the workflow stops at the first job, before building or publishing anything.
 
 **One-time manual steps** (from the official documentation: docs.pypi.org/trusted-publishers and
 the guide "Publishing package distribution releases using GitHub Actions" on

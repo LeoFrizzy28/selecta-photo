@@ -4,8 +4,16 @@ Open-source, local-first AI photo culling assistant. Selecta groups similar shot
 scores sharpness, motion blur and exposure on your own computer, can ask a vision model to pick the
 best frame of each scene, and exports the photos you keep to a `Selecta_selection` subfolder.
 
-Repository: `github.com/LeoFrizzy28/selecta-photo` · Licence: MIT · Version: 1.0.0rc1 (release
+Repository: `github.com/LeoFrizzy28/selecta-photo` · Licence: MIT · Version: 1.0.0rc2 (release
 candidate)
+
+## Which download do I need?
+
+| If you… | Do this |
+| --- | --- |
+| **I just want to use Selecta** | Download the archive for your system from the [Releases](https://github.com/LeoFrizzy28/selecta-photo/releases) page. No Python needed; see [Install the standalone executable](#install-the-standalone-executable). Do not use **Code → Download ZIP**: that is the source code, not the app. |
+| **I already use Python** | `pipx install "selecta-photo[raw]"`. Release candidates are published only to TestPyPI; see [Install with pipx or pip](#install-with-pipx-or-pip). |
+| **I want to read or change the code** | Clone the repository and follow [Development](#development). |
 
 ## What it is and how it works
 
@@ -153,7 +161,7 @@ selecta
 
 or, in a virtual environment, `python -m pip install "selecta-photo[raw]"`.
 
-Release candidates (such as the current `1.0.0rc1`) are published only to TestPyPI; the commands
+Release candidates (such as the current `1.0.0rc2`) are published only to TestPyPI; the commands
 above work once the final version is on PyPI. Until then, build the wheel yourself
 ([docs/distribution.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/distribution.md#python-package-and-pipx)) and install it with
 `pipx install "./dist/selecta_photo-<version>-py3-none-any.whl[raw]"`.
