@@ -714,16 +714,16 @@ def test_esportazione_coppie_raw_e_jpeg_e_raw_only(sessione_coppie):
         "IMG_1.jpg",
         "IMG_2.NEF",
         "IMG_3.jpg",
-        "Selecta_preferiti.csv",
-        "Selecta_preferiti.txt",
+        "Selecta_favorites.csv",
+        "Selecta_favorites.txt",
     ]
     for n in ("IMG_1.CR2", "IMG_1.jpg", "IMG_2.NEF"):
         assert (sel / n).read_bytes() == (d / n).read_bytes()
         assert (sel / n).stat().st_mtime_ns == (d / n).stat().st_mtime_ns
     # liste: una riga per foto (il RAW per la coppia)
-    txt = (sel / "Selecta_preferiti.txt").read_text().splitlines()
+    txt = (sel / "Selecta_favorites.txt").read_text().splitlines()
     assert sorted(txt) == ["IMG_1.CR2", "IMG_2.NEF", "IMG_3.jpg"]
-    csv_righe = (sel / "Selecta_preferiti.csv").read_text(encoding="utf-8-sig").splitlines()
+    csv_righe = (sel / "Selecta_favorites.csv").read_text(encoding="utf-8-sig").splitlines()
     assert len(csv_righe) == 4
     # statistiche: una foto per coppia
     st = client.get(f"/api/sessions/{sid}/stats").json()

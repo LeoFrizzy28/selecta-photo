@@ -108,9 +108,9 @@ def test_elenco_e_csv_riportano_il_nome_col_suffisso(sessione):
     (dest / nome).write_bytes(b"file dell'utente con lo stesso nome")
     r = esporta(client, sid, text_list=True, csv=True).json()
     assert r["ok"] and r["renamed"] == 1
-    righe_txt = (dest / "Selecta_preferiti.txt").read_text("utf-8").splitlines()
+    righe_txt = (dest / "Selecta_favorites.txt").read_text("utf-8").splitlines()
     assert f"{stem}_1.{ext}" in righe_txt and nome not in righe_txt
-    testo = (dest / "Selecta_preferiti.csv").read_bytes().decode("utf-8-sig")
+    testo = (dest / "Selecta_favorites.csv").read_bytes().decode("utf-8-sig")
     file_csv = {row["file"] for row in csv.DictReader(io.StringIO(testo))}
     assert f"{stem}_1.{ext}" in file_csv and nome not in file_csv
     for riga in righe_txt:  # ogni riga è un file vero della cartella
@@ -121,10 +121,10 @@ def test_elenco_con_struttura_per_scena_riporta_la_sottocartella(sessione):
     _, client, sid, cartella = sessione
     r = esporta(client, sid, structure="scenes", text_list=True).json()
     assert r["ok"]
-    righe_txt = (cartella / SEL / "Selecta_preferiti.txt").read_text("utf-8").splitlines()
+    righe_txt = (cartella / SEL / "Selecta_favorites.txt").read_text("utf-8").splitlines()
     assert len(righe_txt) == len(tenute(client, sid))
     for riga in righe_txt:
-        assert riga.startswith("scena-") and (cartella / SEL / riga).is_file()
+        assert riga.startswith("scene-") and (cartella / SEL / riga).is_file()
 
 
 # ---------- statistiche: tempo e «Local» ----------
@@ -181,7 +181,7 @@ def test_local_con_valutazione_tutta_dalla_cache(sessione):
 def test_i_temporanei_di_un_crash_si_tolgono_al_rilancio(sessione, tmp_path):
     _, client, sid, cartella = sessione
     dest = cartella / SEL
-    scena = dest / "scena-001"
+    scena = dest / "scene-001"
     scena.mkdir(parents=True)
     (dest / TMP_OK).write_bytes(b"copia a meta")
     (scena / ".selecta-tmp-fedcba9876543210").write_bytes(b"copia a meta")
@@ -341,7 +341,7 @@ def test_a_capo_nel_nome_non_aggiunge_righe_all_elenco(sessione):
     conn.close()
     r = esporta(client, sid, text_list=True).json()
     assert {"photo_id": kept[0], "reason": "unsafe_name"} in r["rejected"]
-    righe_txt = (cartella / SEL / "Selecta_preferiti.txt").read_text("utf-8").splitlines()
+    righe_txt = (cartella / SEL / "Selecta_favorites.txt").read_text("utf-8").splitlines()
     assert "finta.jpg" not in righe_txt and len(righe_txt) == len(kept) - 1
 
 

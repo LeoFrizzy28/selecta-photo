@@ -1,4 +1,4 @@
-name: Eseguibili e Release
+name: Executables and Release
 
 # Eseguibili PyInstaller per Windows, macOS (arm64 e Intel) e Linux, pacchetto Python e
 # pubblicazione. PyInstaller non fa cross-compilazione: ogni sistema si costruisce sul
@@ -8,7 +8,7 @@ name: Eseguibili e Release
 # - tag di prova v<X.Y.Z>-rcN (o aN, bN): stessa cosa, ma la Release è marcata «pre-release» e il
 #   pacchetto va su **TestPyPI**. Un tag rc non può arrivare su PyPI: condizione del job, controllo
 #   della versione dentro il job e ambiente GitHub separato (docs/distribution.md);
-# - a mano (workflow_dispatch: Actions → «Eseguibili e Release» → Run workflow) o quando cambiano
+# - a mano (workflow_dispatch: Actions → «Executables and Release» → Run workflow) o quando cambiano
 #   i file del packaging: solo build, test di fumo e archivi come artefatti del run. MAI Release,
 #   TestPyPI o PyPI, anche se il run manuale parte da un tag: le prove non consumano tag rc.
 # Gli eseguibili si costruiscono solo su tag, a mano o quando cambia il packaging, non a ogni push.
@@ -32,6 +32,8 @@ on:
       - "backend/selecta/instance.py"
       - "backend/selecta/applog.py"
       - "backend/selecta/app_api.py"
+      - "backend/selecta/config.py"
+      - "backend/selecta/launcher.py"
       - "backend/selecta/browser.py"
       - "backend/selecta/desktop_icon.py"
       - "backend/selecta/netcheck.py"
@@ -47,8 +49,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  versione:
-    name: Versione e tipo di rilascio
+  version:
+    name: Version and release type
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.v.outputs.version }}
@@ -57,7 +59,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - name: Versione di pyproject.toml (e del tag, se è un tag)
+      - name: Version from pyproject.toml (and from the tag, for a tag)
         id: v
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
@@ -66,9 +68,9 @@ jobs:
             python3 packaging/version_check.py --github-output "$GITHUB_OUTPUT"
           fi
 
-  eseguibile:
-    name: Eseguibile ${{ matrix.target }}
-    needs: versione
+  executable:
+    name: Executable ${{ matrix.target }}
+    needs: version
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -99,7 +101,7 @@ jobs:
       run:
         shell: bash
     env:
-      VERSIONE: ${{ needs.versione.outputs.version }}
+      VERSIONE: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -112,21 +114,21 @@ jobs:
           # Patch esatta, mai «l'ultima disponibile»: tutti i binari devono avere la stessa.
           python-version: ${{ matrix.python }}
           check-latest: false
-      - name: Frontend compilato nel pacchetto
+      - name: Build the frontend into the package
         run: python scripts/build_frontend.py
-      - name: Dipendenze dal lock (hash verificate) e pacchetto
+      - name: Dependencies from the lock (verified hashes) and package
         run: |
           python -m pip install --require-hashes -r requirements/build.txt
           python -m pip install --no-deps .
       - name: PyInstaller
         run: pyinstaller --noconfirm --clean --distpath dist --workpath build/pyinstaller packaging/selecta.spec
       # Generato da ciò che c'è davvero nel bundle: si ferma se una libreria non è coperta.
-      - name: Licenze (Selecta e terze parti)
+      - name: Licences (Selecta and third parties)
         run: |
           cp LICENSE dist/selecta/LICENSE.txt
           python packaging/third_party_licenses.py --bundle dist/selecta --output dist/selecta/THIRD_PARTY_LICENSES.txt
       # Linux: doppio clic dal gestore di file con selecta.desktop (accanto all'eseguibile).
-      - name: Avvio da gestore di file (Linux)
+      - name: File manager start (Linux)
         if: runner.os == 'Linux'
         run: |
           install -m 755 packaging/linux/selecta.desktop dist/selecta/selecta.desktop
@@ -138,20 +140,20 @@ jobs:
       # apre in CI. Su macOS i run usano l'eseguibile dentro Selecta.app (figlio dei RAW incluso).
       # HTTPS verso un finto server locale con CA di prova; su Linux anche dentro Fedora (le CA
       # stanno altrove rispetto a Ubuntu, dove è costruito l'OpenSSL incluso).
-      - name: Test di fumo dell'eseguibile
+      - name: Executable smoke test
         run: |
           app=()
           if [[ "${{ runner.os }}" == "macOS" ]]; then app=(--app dist/Selecta.app); fi
           if [[ "${{ runner.os }}" == "Linux" ]]; then export SMOKE_TLS_IMAGE=registry.fedoraproject.org/fedora:44; fi
           python packaging/smoke_test.py dist/selecta --expect-version "$VERSIONE" \
             --target ${{ matrix.target }} --report build-${{ matrix.target }}.json "${app[@]}"
-      - name: Report di build
+      - name: Build report
         run: |
           python - >> "$GITHUB_STEP_SUMMARY" <<'PY'
           import json
           r = json.load(open("build-${{ matrix.target }}.json"))
-          print(f"### Eseguibile {r['target']}\n")
-          print("| Campo | Valore |\n| --- | --- |")
+          print(f"### Executable {r['target']}\n")
+          print("| Field | Value |\n| --- | --- |")
           for k, v in r.items():
               print(f"| {k} | {v} |")
           PY
@@ -159,7 +161,7 @@ jobs:
       # sottocartelle), come li aspetta il job release (packaging/prepare_release.py).
       # macOS: nell'archivio solo Selecta.app con le licenze accanto (tar conserva permessi e
       # collegamenti simbolici del pacchetto); i file di licenza non entrano nel .app.
-      - name: Archivio
+      - name: Archive
         run: |
           nome="selecta-${VERSIONE}-${{ matrix.target }}"
           mkdir uscita
@@ -179,17 +181,17 @@ jobs:
           ls -l uscita
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: eseguibile-${{ matrix.target }}
+          name: executable-${{ matrix.target }}
           path: uscita/
           if-no-files-found: error
           retention-days: 14
 
-  pacchetto:
-    name: Pacchetto Python (sdist e wheel)
-    needs: versione
+  package:
+    name: Python package (sdist and wheel)
+    needs: version
     runs-on: ubuntu-24.04
     env:
-      VERSIONE: ${{ needs.versione.outputs.version }}
+      VERSIONE: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -200,7 +202,7 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.14.10"
-      - name: sdist e wheel con il frontend compilato
+      - name: sdist and wheel with the built frontend
         run: |
           python scripts/build_frontend.py
           python -m pip install --require-hashes -r requirements/build.txt
@@ -209,9 +211,11 @@ jobs:
           test -f "pacchetto/selecta_photo-$VERSIONE-py3-none-any.whl"
           test -f "pacchetto/selecta_photo-$VERSIONE.tar.gz"
           unzip -l pacchetto/*.whl | grep -q "selecta/web/index.html"
+          unzip -l pacchetto/*.whl | grep -q "selecta/icons/selecta.svg"
+          unzip -l pacchetto/*.whl | grep -q "selecta/icons/selecta.png"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: pacchetto-python
+          name: python-package
           path: pacchetto/
           if-no-files-found: error
           retention-days: 14
@@ -221,33 +225,33 @@ jobs:
     # Solo sul push di un tag (mai da un avvio manuale) e solo se TUTTI gli eseguibili hanno
     # passato il test di fumo.
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [versione, eseguibile]
+    needs: [version, executable]
     runs-on: ubuntu-24.04
     permissions:
       contents: write # creare la Release e caricare i file: solo questo job
     env:
-      VERSIONE: ${{ needs.versione.outputs.version }}
+      VERSIONE: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          pattern: eseguibile-*
+          pattern: executable-*
           path: artefatti
           merge-multiple: true
       # Tutti e quattro gli archivi, licenze in ognuno, sorgenti di LibRaw (LGPL 2.1 §4) con
       # SHA-256 verificato, SHA256SUMS e note: packaging/prepare_release.py.
-      - name: File della Release
+      - name: Release files
         run: |
           ls -l artefatti
           python3 packaging/prepare_release.py artefatti "$VERSIONE" > file-release.txt
           cat file-release.txt
           cat artefatti/SHA256SUMS
-      - name: Pubblica la Release
+      - name: Publish the Release
         env:
           GH_TOKEN: ${{ github.token }}
-          PRERELEASE: ${{ needs.versione.outputs.prerelease }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
           opzioni=()
           if [[ "$PRERELEASE" == "true" ]]; then opzioni+=(--prerelease); fi
@@ -259,9 +263,9 @@ jobs:
   # Ogni job ha il proprio ambiente GitHub (pypi / testpypi), lo stesso registrato come
   # «trusted publisher» su PyPI e su TestPyPI; all'ambiente pypi va data l'approvazione manuale.
   testpypi:
-    name: Pubblica su TestPyPI (tag rc)
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && needs.versione.outputs.prerelease == 'true'
-    needs: [versione, eseguibile, pacchetto]
+    name: Publish to TestPyPI (rc tags)
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && needs.version.outputs.prerelease == 'true'
+    needs: [version, executable, package]
     runs-on: ubuntu-24.04
     environment:
       name: testpypi
@@ -271,16 +275,16 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: pacchetto-python
+          name: python-package
           path: dist
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           repository-url: https://test.pypi.org/legacy/
 
   pypi:
-    name: Pubblica su PyPI (tag definitivi)
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && needs.versione.outputs.prerelease == 'false'
-    needs: [versione, eseguibile, pacchetto]
+    name: Publish to PyPI (final tags)
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && needs.version.outputs.prerelease == 'false'
+    needs: [version, executable, package]
     runs-on: ubuntu-24.04
     environment:
       name: pypi
@@ -292,13 +296,13 @@ jobs:
         with:
           persist-credentials: false
       # Seconda barriera: anche se la condizione del job sbagliasse, una pre-release si ferma qui.
-      - name: Solo versioni definitive
+      - name: Final versions only
         run: python3 packaging/version_check.py --tag "$GITHUB_REF_NAME" --require-final
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: pacchetto-python
+          name: python-package
           path: dist
-      - name: Nessuna pre-release tra i file da caricare
+      - name: No pre-release among the files to upload
         run: |
           ls dist
           if ls dist | grep -E -i "[0-9](a|b|rc|\.dev)[0-9]"; then

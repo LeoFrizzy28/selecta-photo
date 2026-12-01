@@ -24,8 +24,10 @@ candidate)
    tune what the AI looks for.
 4. **Review** the proposals, keep or reject photos, merge or split scenes. Selecta can learn from
    your corrections.
-5. **Export** the kept photos (copies or hard links) into `Selecta_selezione`, and optionally write
-   XMP sidecar files (stars and colour labels) that darktable and other editors read.
+5. **Export** the kept photos (copies or hard links) into `Selecta_selezione` (optionally one
+   `scene-001`, `scene-002`, … subfolder per scene, and a `Selecta_favorites.txt` / `.csv` list),
+   and optionally write XMP sidecar files (stars and colour labels) that darktable and other
+   editors read.
 
 The interface is a page in your browser; the server runs on your computer and listens only on
 `127.0.0.1`.

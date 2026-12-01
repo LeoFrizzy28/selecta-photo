@@ -441,18 +441,18 @@ def test_i6_conflitto_sul_raw_sposta_tutta_la_coppia(coppia, modo):
     prima = impronta(d)
     out = esporta(client, sid, mode=modo, text_list=True).json()
     assert out["ok"], out
-    assert _nomi(sel) == ["IMG_1.CR2", "IMG_1_1.CR2", "IMG_1_1.jpg", "Selecta_preferiti.txt"]
+    assert _nomi(sel) == ["IMG_1.CR2", "IMG_1_1.CR2", "IMG_1_1.jpg", "Selecta_favorites.txt"]
     assert (sel / "IMG_1.CR2").read_bytes() == b"altro"  # mai sovrascritto
     assert (sel / "IMG_1_1.CR2").read_bytes() == (d / "IMG_1.CR2").read_bytes()
     assert (sel / "IMG_1_1.jpg").read_bytes() == (d / "IMG_1.jpg").read_bytes()
-    assert (sel / "Selecta_preferiti.txt").read_text() == "IMG_1_1.CR2\n"
+    assert (sel / "Selecta_favorites.txt").read_text() == "IMG_1_1.CR2\n"
     if modo == "hardlink":
         assert (sel / "IMG_1_1.CR2").stat().st_ino == (d / "IMG_1.CR2").stat().st_ino
     assert impronta(d) == prima  # originali intatti
     # Rilancio: la coppia già esportata è riconosciuta (identica), niente doppioni.
     di_nuovo = esporta(client, sid, mode=modo).json()
     assert di_nuovo["written"] == 0 and di_nuovo["skipped_identical"] == 2
-    assert _nomi(sel) == ["IMG_1.CR2", "IMG_1_1.CR2", "IMG_1_1.jpg", "Selecta_preferiti.txt"]
+    assert _nomi(sel) == ["IMG_1.CR2", "IMG_1_1.CR2", "IMG_1_1.jpg", "Selecta_favorites.txt"]
 
 
 def test_i6_conflitto_sul_jpeg_sposta_tutta_la_coppia(coppia):

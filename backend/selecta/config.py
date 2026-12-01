@@ -265,12 +265,12 @@ class ExportConfig:
 
     `mode` e `structure` sono i valori predefiniti proposti dalla schermata Export (la
     richiesta può scegliere altro). I nomi delle sottocartelle per scena li genera l'app:
-    `scene_folder_prefix` + numero a tre cifre (es. «scena-003»), mai testo dell'utente o dell'AI.
+    `scene_folder_prefix` + numero a tre cifre (es. «scene-003»), mai testo dell'utente o dell'AI.
     """
 
     mode: str = "copy"  # copy | hardlink
     structure: str = "single"  # single | scenes
-    scene_folder_prefix: str = "scena"  # solo lettere, cifre, «-» e «_»
+    scene_folder_prefix: str = "scene"  # solo lettere, cifre, «-» e «_»
     max_name_suffix: int = 1000  # tentativi di suffisso (nome_1.jpg, nome_2.jpg, ...)
     hash_chunk_kb: int = 1024  # blocchi di lettura per il confronto dei file (SHA-256)
     max_decisions_per_request: int = 5000
@@ -841,53 +841,52 @@ _SECTIONS = (
     (
         "metrics",
         MetricsConfig,
-        "# Soglie dell'analisi locale aggiunte da Selecta: "
-        "vedi docs/local-analysis-thresholds.md\n",
+        "# Local analysis thresholds added by Selecta: see docs/local-analysis-thresholds.md\n",
     ),
     (
         "grouping",
         GroupingConfig,
-        "# Soglie del raggruppamento aggiunte da Selecta: vedi docs/scene-grouping.md\n",
+        "# Scene grouping thresholds added by Selecta: see docs/scene-grouping.md\n",
     ),
     (
         "ollama",
         OllamaConfig,
-        "# Modello locale aggiunto da Selecta (Fase 6): indirizzo e modello con visione\n",
+        "# Local model added by Selecta: Ollama address and vision model\n",
     ),
     (
         "evaluation",
         EvaluationConfig,
-        "# Valutazione AI a lotti aggiunta da Selecta: vedi docs/ai-evaluation.md\n",
+        "# AI evaluation in batches added by Selecta: see docs/ai-evaluation.md\n",
     ),
     (
         "export",
         ExportConfig,
-        "# Esportazione dei preferiti aggiunta da Selecta (Fase 8): vedi docs/export.md\n",
+        "# Export of the kept photos added by Selecta: see docs/export.md\n",
     ),
     (
         "rigor",
         RigorConfig,
-        "# Livelli di rigore aggiunti da Selecta (Fase 9): vedi docs/rigor-and-profiles.md\n",
+        "# Rigor levels added by Selecta: see docs/rigor-and-profiles.md\n",
     ),
     (
         "models",
         ModelsConfig,
-        "# Modello predefinito per provider (Fase 9): vedi docs/rigor-and-profiles.md\n",
+        "# Default model per provider added by Selecta: see docs/rigor-and-profiles.md\n",
     ),
     (
         "xmp",
         XmpConfig,
-        "# File XMP accanto alle foto (Fase 10): vedi docs/xmp-and-learning.md\n",
+        "# XMP files next to the photos added by Selecta: see docs/xmp-and-learning.md\n",
     ),
     (
         "learning",
         LearningConfig,
-        "# Apprendimento dei gusti (Fase 10): vedi docs/xmp-and-learning.md\n",
+        "# Taste learning added by Selecta: see docs/xmp-and-learning.md\n",
     ),
     (
         "raw",
         RawConfig,
-        "# File RAW (Fase 11): limiti dell'anteprima e del processo figlio, vedi docs/raw.md\n",
+        "# RAW files added by Selecta: preview and child process limits, see docs/raw.md\n",
     ),
 )
 

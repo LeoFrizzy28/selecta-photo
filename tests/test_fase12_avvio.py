@@ -677,7 +677,7 @@ def test_workflow_manuale_non_rilascia_e_non_pubblica():
         cond = next(r for r in blocco.splitlines() if r.strip().startswith("if:"))
         assert "github.event_name == 'push'" in cond and "refs/tags/v" in cond, job
     # archivi come artefatti anche dal run manuale
-    assert "upload-artifact" in rel.split("\n  eseguibile:\n", 1)[1].split("\n  pacchetto:\n")[0]
+    assert "upload-artifact" in rel.split("\n  executable:\n", 1)[1].split("\n  package:\n")[0]
 
 
 def test_workflow_test_di_fumo_e_file_di_avvio():

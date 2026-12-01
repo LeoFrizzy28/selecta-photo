@@ -342,7 +342,7 @@ def test_xmp_hard_link_e_sottocartelle_delle_scene(sessione):
     out = scrivi_xmp(client, sid)
     assert out["copies"] == len(kept)
     copie = sorted((cartella / SEL).rglob("*.xmp"))
-    assert len(copie) == len(kept) and all(p.parent.name.startswith("scena-") for p in copie)
+    assert len(copie) == len(kept) and all(p.parent.name.startswith("scene-") for p in copie)
     assert jpeg_snapshot(cartella) == prima
 
 

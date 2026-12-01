@@ -61,8 +61,8 @@ from .security import require_same_origin
 from .sessions import RowId
 
 SELECTION_DIR = EXCLUDED_DIR  # «Selecta_selezione»
-TEXT_LIST_NAME = "Selecta_preferiti.txt"
-CSV_NAME = "Selecta_preferiti.csv"
+TEXT_LIST_NAME = "Selecta_favorites.txt"
+CSV_NAME = "Selecta_favorites.csv"
 TMP_PREFIX = ".selecta-tmp-"
 MAX_NAME_BYTES = 255
 # Primo carattere che fa leggere la cella come formula (anche nelle varianti a larghezza piena).

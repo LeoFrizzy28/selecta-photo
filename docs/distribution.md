@@ -256,7 +256,7 @@ builds. Supported Python versions: 3.12, 3.13 and 3.14. Extras:
 Tested locally (28/11/2026): `pipx install` of the wheel with `[raw]` in a clean environment with
 Python 3.12. `selecta --version`, `/api/health` with the right version, page served, import of the
 9 sample photos without errors with `raw_supported: true`, listening only on `127.0.0.1`. CI
-repeats the test (job "Pacchetto").
+repeats the test (job "package").
 
 ## Docker
 
@@ -332,7 +332,7 @@ writable:
 They do not need Python. They are built by `.github/workflows/release.yml`, on `v*` tags (with the
 Release) or by hand or when the packaging changes (artifacts only).
 
-**Manual runs without a tag** (`workflow_dispatch`): Actions → "Eseguibili e Release" → **Run
+**Manual runs without a tag** (`workflow_dispatch`): Actions → "Executables and Release" → **Run
 workflow** on the branch. It builds and tests the four executables and the Python package and
 keeps them as run artifacts (14 days); it does **not** create the Release and does **not** publish
 to TestPyPI/PyPI, not even if the manual run starts from a tag (the jobs have
@@ -409,7 +409,7 @@ minimum for arm64. The local analysis metrics with the two versions match:
 `scripts/confronta_metriche_opencv.py` compares them on the sample photos with declared
 tolerances (sharpness ±2%, motion and agreement ±0.02, brightness and exposure ±0.002, perceptual
 hash ≤ 2 bits, identical classification). Locally on Linux: identical values on all 9 photos; CI
-repeats the comparison on macOS arm64 (job "metriche-opencv"). Supporting macOS 13 would require
+repeats the comparison on macOS arm64 (job "opencv-metrics"). Supporting macOS 13 would require
 forcing wheels different from the lock for a macOS version Apple no longer updates. The smoke test
 reads the Mach-O load commands (`LC_BUILD_VERSION` / `LC_VERSION_MIN_MACOSX`) of every library in
 the bundle (`packaging/binaries.py`, only the slice of the right architecture in "fat" binaries)
@@ -662,11 +662,12 @@ the notes of every Release (`packaging/release_notes.py`).
 
 Workflow `release.yml`, jobs in this order:
 
-1. **`versione`**: `packaging/version_check.py` reads the version from `pyproject.toml`,
+1. **`version`**: `packaging/version_check.py` reads the version from `pyproject.toml`,
    normalises it (PEP 440: `1.0.0-rc1` → `1.0.0rc1`), compares it with the tag and says whether it
    is a **pre-release** (aN, bN, rcN, devN). Formats other than `X.Y.Z[rcN]` stop the workflow.
-2. **`eseguibile`** (four systems) and **`pacchetto`** (sdist and wheel with the frontend). Each
-   artifact contains the files **directly** (folder `uscita/`).
+2. **`executable`** (four systems, artifacts `executable-<system>`) and **`package`** (sdist and
+   wheel with the frontend, artifact `python-package`). Each artifact contains the files
+   **directly** (folder `uscita/`).
 3. **`release`** (only on tags, only if the four smoke tests pass): `packaging/prepare_release.py`
    checks that exactly the four archives are there with their build summaries, that each contains
    `LICENSE.txt` and `THIRD_PARTY_LICENSES.txt`, downloads the LibRaw sources (SHA-256), writes

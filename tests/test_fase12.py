@@ -1,7 +1,7 @@
 """Test della Fase 12: versione unica, comando `selecta`, controllo Origin sulla porta reale,
 lock file, figlio dei RAW su Windows/macOS, foto di esempio, coerenza della licenza.
 
-Girano su Linux, Windows e macOS (CI: job «Fase 12 su tre sistemi»); i casi legati a un solo
+Girano su Linux, Windows e macOS (CI: job «Platform tests on …»); i casi legati a un solo
 sistema sono segnati. Nessuna rete esterna: solo il server locale su 127.0.0.1.
 """
 
@@ -564,6 +564,47 @@ def test_dockerfile_sicuro():
     assert {"config.toml", "**/config.toml", ".env", "*.db"} <= set(ignora)
 
 
+def _artefatti(testo: str) -> tuple[list[str], list[str]]:
+    """(nomi caricati, nomi o pattern scaricati) di un workflow."""
+    up = re.findall(r"upload-artifact@\S+[^\n]*\n\s+with:\n\s+name: (\S+)", testo)
+    down = re.findall(r"download-artifact@\S+[^\n]*\n\s+with:\n\s+(?:name|pattern): (\S+)", testo)
+    return up, down
+
+
+def test_artefatti_caricati_e_scaricati_con_lo_stesso_nome():
+    """Ogni artefatto scaricato corrisponde a un artefatto caricato (nome uguale o pattern), e i
+    nomi sono in inglese."""
+    import fnmatch
+
+    for nome in ("ci.yml", "release.yml"):
+        up, down = _artefatti((ROOT / ".github" / "workflows" / nome).read_text("utf-8"))
+        assert up, nome
+        # `${{ matrix.target }}` → un valore qualsiasi della matrice
+        caricati = [re.sub(r"\$\{\{[^}]+\}\}", "x", n) for n in up]
+        for d in down:
+            assert any(fnmatch.fnmatchcase(c, d) for c in caricati), (nome, d, up)
+        for n in up + down:
+            assert not re.search(r"eseguibil|pacchett|uscita", n), n
+    _, down = _artefatti((ROOT / ".github" / "workflows" / "release.yml").read_text("utf-8"))
+    assert sorted(down) == ["executable-*", "python-package", "python-package"]
+
+
+def test_nomi_dei_workflow_e_dei_job_in_inglese():
+    for nome in ("ci.yml", "release.yml"):
+        testo = (ROOT / ".github" / "workflows" / nome).read_text("utf-8")
+        jobs = testo.split("\njobs:\n", 1)[1]
+        ids = re.findall(r"^  ([A-Za-z0-9_-]+):$", jobs, re.M)
+        nomi = re.findall(r"^\s+- name: (.+)$|^    name: (.+)$|^name: (.+)$", testo, re.M)
+        visibili = [x for t in nomi for x in t if x]
+        for parola in ids + visibili:
+            assert not re.search(
+                r"\b(versione|eseguibil\w*|pacchett\w*|sistemi|segreti|metriche|immagine|"
+                r"pubblica|dipendenze|avvio|archivio|licenze|nessun\w*|solo|su|dei|della|e)\b",
+                parola,
+                re.I,
+            ), (nome, parola)
+
+
 def test_workflow_azioni_fissate_per_sha_e_permessi_minimi():
     flussi = list((ROOT / ".github" / "workflows").glob("*.yml"))
     assert {p.name for p in flussi} >= {"ci.yml", "release.yml"}
@@ -963,10 +1004,10 @@ def test_un_tag_rc_non_arriva_su_pypi():
     rel = (ROOT / ".github" / "workflows" / "release.yml").read_text("utf-8")
     pypi = rel.split("\n  pypi:\n", 1)[1]
     testpypi = rel.split("\n  testpypi:\n", 1)[1].split("\n  pypi:\n", 1)[0]
-    assert "needs.versione.outputs.prerelease == 'false'" in pypi
+    assert "needs.version.outputs.prerelease == 'false'" in pypi
     assert "--require-final" in pypi and "name: pypi" in pypi
     assert "repository-url" not in pypi  # PyPI vero solo qui
-    assert "needs.versione.outputs.prerelease == 'true'" in testpypi
+    assert "needs.version.outputs.prerelease == 'true'" in testpypi
     assert "https://test.pypi.org/legacy/" in testpypi and "name: testpypi" in testpypi
     for job in (pypi, testpypi):
         assert "id-token: write" in job

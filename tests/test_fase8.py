@@ -12,6 +12,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import sqlite3
 import sys
@@ -198,7 +199,7 @@ def test_flusso_completo_dalla_cartella_ai_preferiti(sessione, caplog):
     dest = cartella / SEL
     jpeg = sorted(p.name for p in dest.iterdir() if p.suffix == ".JPG")
     assert jpeg == nomi(client, sid, attese)
-    assert sorted((dest / "Selecta_preferiti.txt").read_text().split()) == jpeg
+    assert sorted((dest / "Selecta_favorites.txt").read_text().split()) == jpeg
     assert snapshot(cartella) == originali
 
     # riepilogo e statistiche coerenti
@@ -348,13 +349,13 @@ def test_una_sottocartella_per_scena_con_nomi_generati(sessione):
     r = esporta(client, sid, structure="scenes").json()
     assert r["ok"]
     sotto = sorted(p.name for p in (cartella / SEL).iterdir() if p.is_dir())
-    assert sotto and all(n.startswith("scena-") and n[-3:].isdigit() for n in sotto)
+    assert sotto and all(n.startswith("scene-") and n[-3:].isdigit() for n in sotto)
     g = {x["index"]: x for x in gruppi(client, sid)}
     f = foto(client, sid)
     kept = tenute(client, sid)
     for pid in kept:
         idx = next(i for i, x in g.items() if pid in x["photo_ids"])
-        assert (cartella / SEL / f"scena-{idx:03d}" / f[pid]["name"]).is_file()
+        assert (cartella / SEL / f"scene-{idx:03d}" / f[pid]["name"]).is_file()
     assert esporta(client, sid, structure="scenes").json()["written"] == 0  # rilancio
 
 
@@ -510,8 +511,8 @@ def test_csv_protegge_dalle_formule_e_gestisce_virgole_e_virgolette(sessione):
     conn.commit()
     conn.close()
     r = esporta(client, sid, text_list=True, csv=True).json()
-    assert sorted(r["lists"]) == ["Selecta_preferiti.csv", "Selecta_preferiti.txt"]
-    testo = (cartella / SEL / "Selecta_preferiti.csv").read_bytes().decode("utf-8-sig")
+    assert sorted(r["lists"]) == ["Selecta_favorites.csv", "Selecta_favorites.txt"]
+    testo = (cartella / SEL / "Selecta_favorites.csv").read_bytes().decode("utf-8-sig")
     righe_csv = list(csv.DictReader(io.StringIO(testo)))
     assert len(righe_csv) == len(kept)
     note = {r["ai_note"] for r in righe_csv}
@@ -779,6 +780,20 @@ def test_nessun_500_su_input_anomali(sessione):
 # ---------- configurazione ----------
 
 
+def test_commenti_aggiunti_al_config_in_inglese():
+    """Completando un config.toml di una versione precedente, i commenti scritti da Selecta sono in
+    inglese e non citano le fasi di sviluppo."""
+    cfgmod.config_path().parent.mkdir(parents=True, exist_ok=True)
+    cfgmod.config_path().write_text("[app]\nport = 8000\n", "utf-8")
+    cfgmod.load_config()
+    testo = cfgmod.config_path().read_text("utf-8")
+    commenti = [r for r in testo.splitlines() if r.startswith("#")]
+    assert len(commenti) == len(cfgmod._SECTIONS)
+    for riga in commenti:
+        assert "added by Selecta" in riga, riga
+        assert not re.search(r"Fase|Phase|aggiunt|vedi|Soglie|Esportazione", riga), riga
+
+
 def test_sezione_export_nel_config_con_valori_predefiniti(tmp_path):
     from selecta.config import Config, load_config
 
@@ -786,12 +801,20 @@ def test_sezione_export_nel_config_con_valori_predefiniti(tmp_path):
     assert (cfg.export.mode, cfg.export.structure) == ("copy", "single")
     cfgmod.save_config(cfg)
     testo = cfgmod.config_path().read_text()
-    assert "[export]" in testo and 'scene_folder_prefix = "scena"' in testo
+    assert "[export]" in testo and 'scene_folder_prefix = "scene"' in testo
     # un config.toml di una versione precedente si completa senza toccare il resto
     vecchio = "\n".join(
         r for r in testo.split("\n") if not r.startswith(("scene_folder_prefix", "[export]"))
     )
     cfgmod.config_path().write_text(vecchio)
+    assert load_config().export.scene_folder_prefix == "scene"
+    assert 'scene_folder_prefix = "scene"' in cfgmod.config_path().read_text()
+    # un valore già salvato dall'utente (anche il vecchio predefinito «scena») resta valido
+    cfgmod.config_path().write_text(
+        cfgmod.config_path()
+        .read_text()
+        .replace('scene_folder_prefix = "scene"', 'scene_folder_prefix = "scena"')
+    )
     assert load_config().export.scene_folder_prefix == "scena"
     assert 'scene_folder_prefix = "scena"' in cfgmod.config_path().read_text()
     # valori non validi rifiutati

@@ -48,9 +48,10 @@ request.
   with a fixed reason (`source_is_symlink`, `source_outside_folder`, `source_missing`, ...).
 - **Names**: only the original base name (names with separators, control characters such as
   newline and tab, `.`/`..`, longer than 255 bytes or with the temporary-file prefix are rejected:
-  `unsafe_name`). With the per-scene structure the subfolders are `scena-001`, `scena-002`, ...
+  `unsafe_name`). With the per-scene structure the subfolders are `scene-001`, `scene-002`, ...
   (prefix in `[export] scene_folder_prefix`, only letters, digits, `-`, `_`): never text from the
-  user or the AI.
+  user or the AI. A prefix already saved in your `config.toml` (for example `scena`, the default
+  of earlier test builds) keeps working.
 - **No overwriting**: exclusive creation (`O_EXCL`, `os.link` that fails if the name exists),
   never "check then write". Name already present: identical (size and SHA-256) → skipped;
   different → `name_1.jpg`, `name_2.jpg`, ... (up to `max_name_suffix`). Running the export again
@@ -63,7 +64,7 @@ request.
   back to check + `os.rename`, with a minimal race window (on Windows `os.rename` never
   overwrites); any other error fails that file (`write_failed`). After a crash or power loss a
   temporary file `.selecta-tmp-<16 hex digits>` may remain: the next export removes it (only
-  regular files with that exact name, in `Selecta_selezione` and in the `scena-NNN` subfolders).
+  regular files with that exact name, in `Selecta_selezione` and in the `scene-NNN` subfolders).
   For this reason only one export at a time runs per folder, even across sessions.
 - **Hard links**: `os.link(..., follow_symlinks=False)` to the originals; after linking, Selecta
   checks that the created name really is that inode (otherwise it is removed and rejected). If
@@ -90,13 +91,13 @@ request.
   Windows or macOS.
 - **Originals**: never moved, renamed, opened for writing or modified (tested with hash, mtime
   and size before and after).
-- **List and CSV** (`Selecta_preferiti.txt`, `Selecta_preferiti.csv`): written in
+- **List and CSV** (`Selecta_favorites.txt`, `Selecta_favorites.csv`): written in
   `Selecta_selezione` with the same rules (identical → skipped, different → suffix). The CSV is
   UTF-8 with BOM, quotes commas and quotation marks, and is protected against formula injection:
   cells starting with `=`, `+`, `-`, `@` (also the full-width variants and after leading spaces),
   tab, CR or LF are prefixed with an apostrophe. Both files list the name under which the file
   really sits in `Selecta_selezione` (with the `_1` suffix, if any; with the per-scene structure
-  `scena-001/name.jpg`), never absolute paths.
+  `scene-001/name.jpg`), never absolute paths.
 - **Concurrency**: one export at a time per session and per folder: 409 `export_running` if the
   running operation belongs to the same session, 409 `folder_busy` if it belongs to another
   session on the same folder or on a parent or child folder (without paths). Deleting a session
@@ -169,7 +170,7 @@ never absolute paths or keys.
 [export]
 mode = "copy"                # copy | hardlink (value proposed by the Export screen)
 structure = "single"         # single | scenes
-scene_folder_prefix = "scena"
+scene_folder_prefix = "scene"
 max_name_suffix = 1000
 hash_chunk_kb = 1024
 max_decisions_per_request = 5000
