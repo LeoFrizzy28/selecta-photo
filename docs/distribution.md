@@ -70,7 +70,8 @@ with a backslash, `%` as `%%`, then the string escape of `\`); it is checked wit
 `desktop-file-validate` and, for real, with `gio launch` in `tests/test_launcher.py`. Known GLib
 limit: GLib checks that the program exists *before* turning `%%` back into `%`, so on GNOME an
 entry whose path contains `%` is not loaded; avoid `%` in the folder name. The entry carries
-`X-Selecta-Launcher=true`: `--uninstall-launcher` and Settings → Remove delete only such an entry.
+`X-Selecta-Launcher=true`: `--uninstall-launcher` and Settings → General → Applications menu → Remove delete only
+such an entry.
 Atomic write (temporary file + `os.replace`, 0644), symbolic links refused, then
 `update-desktop-database` and `kbuildsycoca6`/`kbuildsycoca5` (best effort, short timeout, no
 shell, environment cleaned as for the browser). The state is `[app] launcher` in `config.toml`;
@@ -394,7 +395,7 @@ has builds for every system and is in full maintenance until October 2027. **Dec
 macOS Intel uses **3.13.17**, because rawpy 0.25.1 (the only one with macOS x86_64 wheels) has no
 wheels for Python 3.14. The package still supports Python 3.12+; CI runs the whole suite on 3.12
 and on 3.14.10, and the Docker image uses 3.14.10 too. The Python version of each binary appears
-in `selecta --version` ("selecta 1.0.0rc2 (Python 3.14.10)"), in the workflow's build summary
+in `selecta --version` ("selecta 1.0.0 (Python 3.14.10)"), in the workflow's build summary
 (job summary and `build-<system>.json`) and in the release notes; the smoke test compares it with
 the declared one and the release notes stop if the three main systems do not match.
 
@@ -684,27 +685,22 @@ To verify a download: `sha256sum -c SHA256SUMS --ignore-missing`. Permissions: `
 for the whole workflow; `contents: write` only for `release`, `id-token: write` only for
 `testpypi` and `pypi`.
 
-**Test without releasing.** The version in `pyproject.toml` is **`1.0.0rc2`**, the PEP 440 form of
-the test tag **`v1.0.0-rc2`** (`version_check.py` treats them as equal). With that tag the Release
-is marked "pre-release", the archives are named `selecta-1.0.0rc2-<system>.*` and the package goes
-to **TestPyPI** (job `testpypi`); the `pypi` job does not start and, if it did, would stop at
-`version_check.py --require-final`. Checked locally on 01/12/2026: `--tag v1.0.0-rc2` →
-`version=1.0.0rc2 prerelease=true`; with `--require-final` → error; `/api/health` and
-`selecta --version` show `1.0.0rc2`. After the test, delete the test Release and tag. On TestPyPI
-an uploaded version cannot be uploaded again with the same number: for a second test use
-`1.0.0rc3` in `pyproject.toml` and the tag `v1.0.0-rc3`.
+**Final version.** The version in `pyproject.toml` is **`1.0.0`**; its tag is **`v1.0.0`**.
 
-**Final version** (after testing the rc):
-
-1. in `pyproject.toml` set `version` to **`1.0.0`**, reinstall (`pip install -e .`) and commit
-   (tests and CI green);
-2. after the merge into `main`, create and push the tag **`v1.0.0`** on that commit
+1. reinstall (`pip install -e .`) and check that tests and CI are green;
+2. after the merge into `main`, create and push the tag on that commit
    (`git tag v1.0.0 && git push origin v1.0.0`);
 3. with a tag without `rc`/`a`/`b`/`dev`, `version_check.py` gives `prerelease=false`: the GitHub
-   Release is a normal one (not a pre-release) and **the `pypi` job runs**, publishing to the real
-   PyPI after the manual approval of the `pypi` environment (the `testpypi` job does not start);
-4. if the tag and `pyproject.toml` do not match (for example tag `v1.0.0` with the version still
-   `1.0.0rc2`) the workflow stops at the first job, before building or publishing anything.
+   Release is a normal one and **the `pypi` job runs**, publishing to the real PyPI after the
+   manual approval of the `pypi` environment (the `testpypi` job does not start);
+4. if the tag and `pyproject.toml` do not match (for example tag `v1.0.1` with the version still
+   `1.0.0`) the workflow stops at the first job, before building or publishing anything.
+
+**Trying a future version first.** Set a version such as `X.Y.ZrcN` in `pyproject.toml` and push
+the tag `vX.Y.Z-rcN` (`version_check.py` treats the two forms as equal). The GitHub Release is
+then marked "pre-release" and the package goes to **TestPyPI** (job `testpypi`); the `pypi` job
+does not start and, if it did, would stop at `version_check.py --require-final`. A version
+uploaded to TestPyPI cannot be uploaded again: for a second test increase `N`.
 
 **One-time manual steps** (from the official documentation: docs.pypi.org/trusted-publishers and
 the guide "Publishing package distribution releases using GitHub Actions" on

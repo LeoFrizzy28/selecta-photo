@@ -47,7 +47,7 @@ test('prompt texts are in English and the command is shown as code', () => {
   )
   assert.ok(parts[0].text.startsWith('Selecta opens in your browser.'))
   assert.ok(T.launcherBody.includes('(usually ~/.local/share/applications)'))
-  assert.ok(T.launcherBody.endsWith('You can add it later in Settings → Applications menu.'))
+  assert.ok(T.launcherBody.endsWith('You can add it later in Settings → General → Applications menu.'))
 })
 
 test('server error kinds get their own message, unknown ones the fallback', () => {

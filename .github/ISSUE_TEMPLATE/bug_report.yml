@@ -12,7 +12,7 @@ body:
     attributes:
       label: Version
       description: Output of `selecta --version`.
-      placeholder: selecta 1.0.0rc2 (Python 3.14.10)
+      placeholder: selecta 1.0.0 (Python 3.14.10)
     validations:
       required: true
   - type: dropdown

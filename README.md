@@ -4,15 +4,14 @@ Open-source, local-first AI photo culling assistant. Selecta groups similar shot
 scores sharpness, motion blur and exposure on your own computer, can ask a vision model to pick the
 best frame of each scene, and exports the photos you keep to a `Selecta_selection` subfolder.
 
-Repository: `github.com/LeoFrizzy28/selecta-photo` · Licence: MIT · Version: 1.0.0rc2 (release
-candidate)
+Repository: `github.com/LeoFrizzy28/selecta-photo` · Licence: MIT · Version: 1.0.0
 
 ## Which download do I need?
 
 | If you… | Do this |
 | --- | --- |
 | **I just want to use Selecta** | Download the archive for your system from the [Releases](https://github.com/LeoFrizzy28/selecta-photo/releases) page. No Python needed; see [Install the standalone executable](#install-the-standalone-executable). Do not use **Code → Download ZIP**: that is the source code, not the app. |
-| **I already use Python** | `pipx install "selecta-photo[raw]"`. Release candidates are published only to TestPyPI; see [Install with pipx or pip](#install-with-pipx-or-pip). |
+| **I already use Python** | `pipx install "selecta-photo[raw]"`. See [Install with pipx or pip](#install-with-pipx-or-pip). |
 | **I want to read or change the code** | Clone the repository and follow [Development](#development). |
 
 ## What it is and how it works
@@ -105,7 +104,7 @@ taskbar. On the first start on Linux, Selecta asks **"Add Selecta to your applic
   on Selecta is in the menu and in the launcher search (KRunner, GNOME Activities), starts
   without confirmation and can be pinned to the taskbar.
 - **No thanks** saves your answer and the question does not come back. You can add it later in
-  **Settings → Applications menu**.
+  **Settings → General → Applications menu**.
 
 With pip/pipx, adding the entry also copies the Selecta icon from the package into your icon theme
 (`~/.local/share/icons/hicolor`); the standalone executable does that at every start.
@@ -161,10 +160,13 @@ selecta
 
 or, in a virtual environment, `python -m pip install "selecta-photo[raw]"`.
 
-Release candidates (such as the current `1.0.0rc2`) are published only to TestPyPI; the commands
-above work once the final version is on PyPI. Until then, build the wheel yourself
-([docs/distribution.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/distribution.md#python-package-and-pipx)) and install it with
-`pipx install "./dist/selecta_photo-<version>-py3-none-any.whl[raw]"`.
+To try a future release candidate, download its wheel from TestPyPI without dependencies and
+install that file, so that the dependencies still come from PyPI:
+
+```bash
+python -m pip download --no-deps --index-url https://test.pypi.org/simple/ -d rc "selecta-photo==<version>"
+pipx install "./rc/selecta_photo-<version>-py3-none-any.whl[raw]"
+```
 
 On an **Intel Mac** the `[raw]` extra installs rawpy 0.25.1, which has no wheels for Python 3.14:
 use Python 3.12 or 3.13 there.
