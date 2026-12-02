@@ -3,11 +3,12 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-# Nome su PyPI: «selecta» è occupato. Il pacchetto Python resta `selecta` e il comando `selecta`.
+# Name on PyPI: "selecta" is taken. The Python package is still `selecta`, and so is the command.
 name = "selecta-photo"
-# Unica fonte della versione: `selecta.__version__`, /api/health, l'interfaccia e gli
-# eseguibili la leggono dai metadati installati (importlib.metadata). Il tag di rilascio è v<versione>.
-version = "1.0.0rc2"
+# Single source of the version: `selecta.__version__`, /api/health, the interface and the
+# executables read it from the installed metadata (importlib.metadata). The release tag is
+# v<version>.
+version = "1.0.0"
 description = "Open-source, local-first AI photo culling: groups similar shots, scores sharpness and exposure locally, and lets a vision model (your own API key, or Ollama) pick the best frame."
 readme = "README.md"
 license = "MIT"
@@ -27,11 +28,10 @@ keywords = [
     "local-first",
 ]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Web Environment",
     "Intended Audience :: End Users/Desktop",
     "Natural Language :: English",
-    "Operating System :: OS Independent",
     "Operating System :: Microsoft :: Windows",
     "Operating System :: MacOS",
     "Operating System :: POSIX :: Linux",
@@ -44,44 +44,44 @@ classifiers = [
     "Topic :: Multimedia :: Graphics",
     "Topic :: Multimedia :: Graphics :: Viewers",
 ]
-# Dipendenze di runtime: versioni minime qui; le versioni esatte (con hash) stanno nei lock file
-# di `requirements/`, usati da CI, Docker ed eseguibili.
+# Runtime dependencies: minimum versions here; the exact versions (with hashes) are in the lock
+# files in `requirements/`, used by CI, Docker and the executables.
 dependencies = [
     "fastapi>=0.115",
     "uvicorn>=0.30",
     "pydantic>=2.7",
-    # Cartella dati dell'utente multipiattaforma (config.toml, database, cache).
+    # Cross-platform user data folder (config.toml, database, cache).
     "platformdirs>=4.2",
-    # Lettura dei JPEG, EXIF e creazione delle anteprime.
+    # Reading JPEG files and EXIF, creating previews.
     "Pillow>=11.0",
-    # Analisi locale: varianza del Laplaciano, filtri e DCT dell'hash percettivo (OpenCV);
-    # numpy >= 2.0 per il calcolo vettoriale e il conteggio dei bit (distanza di Hamming).
-    # La variante "headless" non include l'interfaccia grafica di OpenCV (non serve).
-    # Su macOS arm64 la 5.1.0.95, l'unica wheel arm64 senza
-    # librerie GPL (x264, x265, libpostproc...: le portano la 4.13, la 4.14 e la 5.0.0.93
-    # per arm64). Richiede macOS 15. Altrove resta la 5.0.0.93 del lock.
+    # Local analysis: variance of the Laplacian, filters and the DCT of the perceptual hash
+    # (OpenCV); numpy >= 2.0 for vectorised computation and bit counting (Hamming distance).
+    # The "headless" variant leaves out OpenCV's graphical interface (not needed).
+    # On macOS arm64, 5.1.0.95, the only arm64 wheel without
+    # GPL libraries (x264, x265, libpostproc...: 4.13, 4.14 and 5.0.0.93 for arm64
+    # ship them). Requires macOS 15. Elsewhere the lock stays on 5.0.0.93.
     "opencv-python-headless>=4.10; sys_platform != 'darwin' or platform_machine != 'arm64'",
     "opencv-python-headless>=5.1.0.95; sys_platform == 'darwin' and platform_machine == 'arm64'",
     "numpy>=2.0",
 ]
 
 [project.optional-dependencies]
-# Strumenti di sviluppo: test e lint. Installati con: pip install -e ".[dev]"
+# Development tools: tests and lint. Install with: pip install -e ".[dev]"
 dev = [
     "pytest>=8.3",
-    # Richiesto da fastapi.testclient.TestClient (httpx è deprecato in Starlette; solo test).
+    # Required by fastapi.testclient.TestClient (httpx is deprecated in Starlette; tests only).
     "httpx2>=2.16",
     "ruff>=0.6",
 ]
-# Supporto RAW, facoltativo: pip install -e ".[raw]".
-# rawpy è l'interfaccia Python di LibRaw, la libreria libera che legge i RAW di quasi tutte le
-# fotocamere (CR2, CR3, NEF, ARW, RAF, ORF, RW2, PEF, DNG...): serve per estrarre l'anteprima
-# incorporata e, se manca, per uno sviluppo a metà risoluzione. Scrivere un lettore proprio
-# vorrebbe dire gestire formati non TIFF (CR3, RAF) e decine di varianti per marca. Le wheel
-# includono LibRaw già compilata (Linux, Windows, macOS; Python 3.12, 3.13 e 3.14 con la 0.28).
-# Si importa solo nel processo figlio che legge i RAW (vedi docs/raw.md).
-# Eccezione macOS Intel: rawpy non pubblica wheel per macOS
-# x86_64 dalla 0.26; lì si resta sulla 0.25.1 (LibRaw più vecchia, docs/distribution.md).
+# RAW support, optional: pip install -e ".[raw]".
+# rawpy is the Python interface to LibRaw, the free library that reads the RAW files of almost
+# every camera (CR2, CR3, NEF, ARW, RAF, ORF, RW2, PEF, DNG...): it extracts the embedded
+# preview and, if there is none, develops the image at half resolution. Writing our own reader
+# would mean handling non-TIFF formats (CR3, RAF) and dozens of per-brand variants. The wheels
+# include LibRaw already built (Linux, Windows, macOS; Python 3.12, 3.13 and 3.14 with 0.28).
+# It is imported only in the child process that reads RAW files (see docs/raw.md).
+# macOS Intel exception: rawpy has published no macOS x86_64
+# wheels since 0.26; there we stay on 0.25.1 (older LibRaw, docs/distribution.md).
 raw = [
     "rawpy>=0.28; sys_platform != 'darwin'",
     "rawpy>=0.28; sys_platform == 'darwin' and platform_machine != 'x86_64'",
@@ -96,6 +96,7 @@ Homepage = "https://github.com/LeoFrizzy28/selecta-photo"
 Source = "https://github.com/LeoFrizzy28/selecta-photo"
 Issues = "https://github.com/LeoFrizzy28/selecta-photo/issues"
 Changelog = "https://github.com/LeoFrizzy28/selecta-photo/releases"
+Website = "https://selectaphoto.it"
 
 [tool.setuptools.packages.find]
 where = ["backend"]
@@ -115,8 +116,8 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.ruff.lint.isort]
 known-first-party = ["selecta"]
 
-# File dati del pacchetto: tabella prezzi e profili per genere inclusi.
-# `web/` è il frontend compilato, copiato da frontend/dist prima della build
-# (scripts/build_frontend.py); non sta nel repository.
+# Package data files: price table and genre profiles included.
+# `web/` is the built frontend, copied from frontend/dist before the build
+# (scripts/build_frontend.py); it is not in the repository.
 [tool.setuptools.package-data]
 selecta = ["pricing.toml", "profiles/*.toml", "icons/*.svg", "icons/*.png", "web/**/*"]

@@ -738,7 +738,7 @@ def test_note_di_rilascio_spiegano_il_doppio_clic(tmp_path):
     for t, d in targets.TARGETS.items():
         rep = {"target": t, "python": d["python"], "rawpy": "0.28.0", "libraw": "0.22.2"}
         (tmp_path / f"build-{t}.json").write_text(json.dumps(rep))
-    note = release_notes.main("1.0.0rc2", tmp_path)
+    note = release_notes.main("1.0.0", tmp_path)
     for testo in (
         "double-click",
         "selecta.exe",
@@ -746,7 +746,7 @@ def test_note_di_rilascio_spiegano_il_doppio_clic(tmp_path):
         "selecta.desktop",
         "Quit Selecta",
         "instance.json",
-        "com.apple.quarantine selecta-1.0.0rc2-macos-*/Selecta.app",
+        "com.apple.quarantine selecta-1.0.0-macos-*/Selecta.app",
         "applications menu",  # voce facoltativa su Linux, solo con consenso
         "selecta --uninstall-launcher",
     ):
@@ -977,7 +977,7 @@ def test_browser_non_aperto_allunga_l_attesa():
     "riga",
     [
         "Selecta is already running at http://127.0.0.1:8000/: opening it",
-        "Selecta 1.0.0rc2 is running at http://127.0.0.1:8000/",
+        "Selecta 1.0.0 is running at http://127.0.0.1:8000/",
         "Could not open the browser: open http://127.0.0.1:8000/ by hand",
         "Notification: (http://localhost:8000/).",
     ],

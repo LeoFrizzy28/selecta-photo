@@ -112,7 +112,7 @@ folder. On Linux it writes **exactly these files** in your home, and nothing els
 | --- | --- | --- |
 | `~/.local/share/icons/hicolor/scalable/apps/io.github.leofrizzy28.selecta.svg` | at every start of the standalone executable (only if missing or different); with pip/pipx only with `--install-launcher` / Add to menu | delete it by hand |
 | `~/.local/share/icons/hicolor/256x256/apps/io.github.leofrizzy28.selecta.png` | same | delete it by hand |
-| `~/.local/share/applications/selecta.desktop` | **only with your consent**: "Add to menu", Settings → Applications menu → Add, or `selecta --install-launcher` | Settings → Applications menu → Remove, `selecta --uninstall-launcher`, or delete it by hand |
+| `~/.local/share/applications/selecta.desktop` | **only with your consent**: "Add to menu", Settings → General → Applications menu → Add, or `selecta --install-launcher` | Settings → General → Applications menu → Remove, `selecta --uninstall-launcher`, or delete it by hand |
 
 (`~/.local/share` is replaced by `$XDG_DATA_HOME` when that variable is set to an absolute path.)
 

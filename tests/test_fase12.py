@@ -1063,12 +1063,12 @@ def _archivio_finto(
 
 def test_preparazione_della_release_senza_rete(tmp_path):
     for t in targets.TARGETS:
-        _archivio_finto(tmp_path, "1.0.0rc2", t)
+        _archivio_finto(tmp_path, "1.0.0", t)
     (tmp_path / "libraw-0.22.2-source-b93f6e45c194.tar.gz").write_bytes(b"src")
-    file = prepare_release.prepare(tmp_path, "1.0.0rc2", fetch=False)
+    file = prepare_release.prepare(tmp_path, "1.0.0", fetch=False)
     nomi = {p.name for p in file}
     assert {
-        f"selecta-1.0.0rc2-{t}{'.zip' if t.startswith('windows') else '.tar.gz'}"
+        f"selecta-1.0.0-{t}{'.zip' if t.startswith('windows') else '.tar.gz'}"
         for t in targets.TARGETS
     } <= nomi
     assert "SHA256SUMS" in nomi and "libraw-0.22.2-source-b93f6e45c194.tar.gz" in nomi
@@ -1076,26 +1076,26 @@ def test_preparazione_della_release_senza_rete(tmp_path):
     assert len(somme) == 5 and all(re.fullmatch(r"[0-9a-f]{64}  \S+", r) for r in somme)
     assert "THIRD_PARTY_LICENSES.txt" in (tmp_path / "note.md").read_text()
     # archivio mancante, licenze mancanti, archivio in più: si ferma
-    (tmp_path / "selecta-1.0.0rc2-linux-x64.tar.gz").unlink()
+    (tmp_path / "selecta-1.0.0-linux-x64.tar.gz").unlink()
     with pytest.raises(SystemExit):
-        prepare_release.prepare(tmp_path, "1.0.0rc2", fetch=False)
-    _archivio_finto(tmp_path, "1.0.0rc2", "linux-x64", licenze=False)
+        prepare_release.prepare(tmp_path, "1.0.0", fetch=False)
+    _archivio_finto(tmp_path, "1.0.0", "linux-x64", licenze=False)
     with pytest.raises(SystemExit):
-        prepare_release.prepare(tmp_path, "1.0.0rc2", fetch=False)
+        prepare_release.prepare(tmp_path, "1.0.0", fetch=False)
     # permessi di esecuzione persi (.app o eseguibile Linux): si ferma
     for t in ("linux-x64", "macos-arm64"):
-        _archivio_finto(tmp_path, "1.0.0rc2", t, eseguibile=False)
+        _archivio_finto(tmp_path, "1.0.0", t, eseguibile=False)
         with pytest.raises(SystemExit, match="not executable"):
-            prepare_release.prepare(tmp_path, "1.0.0rc2", fetch=False)
-        _archivio_finto(tmp_path, "1.0.0rc2", t)
+            prepare_release.prepare(tmp_path, "1.0.0", fetch=False)
+        _archivio_finto(tmp_path, "1.0.0", t)
     # icone Linux diverse dalla fonte unica (backend/selecta/icons): si ferma
-    _archivio_finto(tmp_path, "1.0.0rc2", "linux-x64", icone=False)
+    _archivio_finto(tmp_path, "1.0.0", "linux-x64", icone=False)
     with pytest.raises(SystemExit, match="differs from backend/selecta/icons"):
-        prepare_release.prepare(tmp_path, "1.0.0rc2", fetch=False)
-    _archivio_finto(tmp_path, "1.0.0rc2", "linux-x64")
+        prepare_release.prepare(tmp_path, "1.0.0", fetch=False)
+    _archivio_finto(tmp_path, "1.0.0", "linux-x64")
     (tmp_path / "selecta-0.9.0-linux-x64.tar.gz").write_bytes(b"x")
     with pytest.raises(SystemExit):
-        prepare_release.prepare(tmp_path, "1.0.0rc2", fetch=False)
+        prepare_release.prepare(tmp_path, "1.0.0", fetch=False)
 
 
 # ---------- Secondo giro C3: licenze dal bundle e librerie GPL ----------

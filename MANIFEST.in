@@ -1,0 +1,3 @@
+# The tests need the whole repository (helpers, fixtures, certificates): keep them out of the sdist.
+prune tests
+global-exclude __pycache__ *.py[cod]

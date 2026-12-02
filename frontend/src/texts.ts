@@ -45,7 +45,7 @@ export const TEXTS = {
     // Voce nel menu delle applicazioni (solo Linux). Tra `…` il comando, mostrato come codice.
     launcherTitle: 'Add Selecta to your applications menu?',
     launcherBody:
-      'Selecta opens in your browser. Adding it to the menu lets you start it and pin it to your taskbar like any other app. This writes one small file to your applications folder (usually ~/.local/share/applications); you can remove it any time with `selecta --uninstall-launcher`. You can add it later in Settings → Applications menu.',
+      'Selecta opens in your browser. Adding it to the menu lets you start it and pin it to your taskbar like any other app. This writes one small file to your applications folder (usually ~/.local/share/applications); you can remove it any time with `selecta --uninstall-launcher`. You can add it later in Settings → General → Applications menu.',
     launcherAdd: 'Add to menu',
     launcherLater: 'No thanks',
     launcherAdding: 'Adding…',
