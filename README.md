@@ -10,9 +10,9 @@ Repository: `github.com/LeoFrizzy28/selecta-photo` · Licence: MIT · Version: 1
 
 | If you… | Do this |
 | --- | --- |
-| **I just want to use Selecta** | Download the archive for your system from the [Releases](https://github.com/LeoFrizzy28/selecta-photo/releases) page. No Python needed; see [Install the standalone executable](#install-the-standalone-executable). Do not use **Code → Download ZIP**: that is the source code, not the app. |
-| **I already use Python** | `pipx install "selecta-photo[raw]"`. See [Install with pipx or pip](#install-with-pipx-or-pip). |
-| **I want to read or change the code** | Clone the repository and follow [Development](#development). |
+| **I just want to use Selecta** | Download the archive for your system from the [Releases](https://github.com/LeoFrizzy28/selecta-photo/releases) page. No Python needed; see [Install the standalone executable](https://github.com/LeoFrizzy28/selecta-photo#install-the-standalone-executable). Do not use **Code → Download ZIP**: that is the source code, not the app. |
+| **I already use Python** | `pipx install "selecta-photo[raw]"`. See [Install with pipx or pip](https://github.com/LeoFrizzy28/selecta-photo#install-with-pipx-or-pip). |
+| **I want to read or change the code** | Clone the repository and follow [Development](https://github.com/LeoFrizzy28/selecta-photo#development). |
 
 ## What it is and how it works
 
@@ -261,7 +261,7 @@ where the executable has no console).
   folders, create sessions and see the previews of any of your photos, export and write XMP files
   in your photo folders, delete sessions, start AI evaluations with your API key, add or remove
   the menu entry. Do not use Selecta on a shared computer; exposing it on a network is not
-  supported ([SECURITY.md](SECURITY.md#known-limitations)).
+  supported ([SECURITY.md](https://github.com/LeoFrizzy28/selecta-photo/blob/main/SECURITY.md#known-limitations)).
 
 ## Documentation
 

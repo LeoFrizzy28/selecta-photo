@@ -27,11 +27,10 @@ keywords = [
     "local-first",
 ]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Web Environment",
     "Intended Audience :: End Users/Desktop",
     "Natural Language :: English",
-    "Operating System :: OS Independent",
     "Operating System :: Microsoft :: Windows",
     "Operating System :: MacOS",
     "Operating System :: POSIX :: Linux",
@@ -96,6 +95,7 @@ Homepage = "https://github.com/LeoFrizzy28/selecta-photo"
 Source = "https://github.com/LeoFrizzy28/selecta-photo"
 Issues = "https://github.com/LeoFrizzy28/selecta-photo/issues"
 Changelog = "https://github.com/LeoFrizzy28/selecta-photo/releases"
+Website = "https://selectaphoto.it"
 
 [tool.setuptools.packages.find]
 where = ["backend"]
