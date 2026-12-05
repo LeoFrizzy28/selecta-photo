@@ -1,10 +1,37 @@
 # Selecta
 
+[![PyPI](https://img.shields.io/pypi/v/selecta-photo)](https://pypi.org/project/selecta-photo/)
+[![Python](https://img.shields.io/pypi/pyversions/selecta-photo)](https://pypi.org/project/selecta-photo/)
+[![Release](https://img.shields.io/github/v/release/LeoFrizzy28/selecta-photo)](https://github.com/LeoFrizzy28/selecta-photo/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/LeoFrizzy28/selecta-photo/ci.yml?branch=main&label=CI)](https://github.com/LeoFrizzy28/selecta-photo/actions/workflows/ci.yml)
+[![Licence: MIT](https://img.shields.io/github/license/LeoFrizzy28/selecta-photo)](https://github.com/LeoFrizzy28/selecta-photo/blob/main/LICENSE)
+![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-informational)
+![Privacy](https://img.shields.io/badge/privacy-local--first%20%C2%B7%20no%20telemetry-2ea44f)
+
+[![Download](https://img.shields.io/badge/Download-Releases-1f6feb?style=for-the-badge)](https://github.com/LeoFrizzy28/selecta-photo/releases)
+[![PyPI](https://img.shields.io/badge/Install-pipx-3775A9?style=for-the-badge)](https://pypi.org/project/selecta-photo/)
+[![Website](https://img.shields.io/badge/Website-selectaphoto.it-111827?style=for-the-badge)](https://selectaphoto.it)
+[![Docs](https://img.shields.io/badge/Docs-docs%2F-6b7280?style=for-the-badge)](https://github.com/LeoFrizzy28/selecta-photo/tree/main/docs)
+
+**Works with:**
+[![Anthropic](https://img.shields.io/badge/Anthropic-Claude-D97757?style=for-the-badge)](https://platform.claude.com/)
+[![OpenAI](https://img.shields.io/badge/OpenAI-GPT-412991?style=for-the-badge)](https://platform.openai.com/)
+[![Google Gemini](https://img.shields.io/badge/Google-Gemini-4285F4?style=for-the-badge)](https://aistudio.google.com/)
+[![Ollama](https://img.shields.io/badge/Ollama-local%2C%20no%20key-000000?style=for-the-badge)](https://ollama.com/)
+
 Open-source, local-first AI photo culling assistant. Selecta groups similar shots into scenes,
 scores sharpness, motion blur and exposure on your own computer, can ask a vision model to pick the
 best frame of each scene, and exports the photos you keep to a `Selecta_selection` subfolder.
 
 Repository: `github.com/LeoFrizzy28/selecta-photo` · Licence: MIT · Version: 1.0.0
+
+## See it in action
+
+▶ **[Watch the demo video](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/images/selecta-launch.mp4)**.
+
+| 1. Choose a folder | 2. Local analysis | 3. Review the proposals |
+| --- | --- | --- |
+| ![New session](https://raw.githubusercontent.com/LeoFrizzy28/selecta-photo/main/docs/images/new-session.png) | ![Analysing the photos](https://raw.githubusercontent.com/LeoFrizzy28/selecta-photo/main/docs/images/analyzing.png) | ![Review grid with scenes and AI picks](https://raw.githubusercontent.com/LeoFrizzy28/selecta-photo/main/docs/images/review-grid.png) |
 
 ## Which download do I need?
 
