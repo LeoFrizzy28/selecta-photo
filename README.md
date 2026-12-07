@@ -26,8 +26,7 @@ best frame of each scene, and exports the photos you keep to a `Selecta_selectio
 Repository: `github.com/LeoFrizzy28/selecta-photo` · Licence: MIT · Version: 1.0.0
 
 ## See it in action
-
-▶ **[Watch the demo video](https://github.com/LeoFrizzy28/selecta-photo/blob/main/docs/images/selecta-launch.mp4)**.
+https://github.com/user-attachments/assets/d65c2433-48a6-4343-9f7f-96405454241e
 
 | 1. Choose a folder | 2. Local analysis | 3. Review the proposals |
 | --- | --- | --- |
