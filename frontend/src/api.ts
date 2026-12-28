@@ -290,7 +290,20 @@ export interface SessionCreate {
 
 // Configurazione dei provider (Fase 6). La chiave non arriva mai dal server: solo se c'è.
 export type CloudProvider = 'gemini' | 'openai' | 'anthropic'
-export type ProviderId = CloudProvider | 'ollama'
+export type CustomProviderType = 'openai' | 'anthropic' | 'ollama'
+export type ProviderId = CloudProvider | 'ollama' | 'custom'
+
+export interface CustomConfigStatus {
+  endpoint: string
+  type: CustomProviderType
+  model: string | null
+  input_price: number
+  output_price: number
+  configured: boolean
+  api_key_saved: boolean
+  local: boolean
+  url_invalid: boolean
+}
 
 export interface ConfigStatus {
   configured: boolean // false: si mostra la finestra di benvenuto
@@ -301,6 +314,7 @@ export interface ConfigStatus {
   model: string | null
   // url_invalid: l'indirizzo in config.toml non è valido (non viene mai restituito)
   ollama: { url: string; local: boolean; url_invalid: boolean; model: string | null; configured: boolean }
+  custom: CustomConfigStatus
   batch_size: number
   max_batch_size: number
   cache_dir: string
@@ -329,6 +343,26 @@ export interface OllamaTestResult {
   model: string
   local: boolean
   vision: boolean | null
+}
+export interface CustomTestResult {
+  ok: true
+  endpoint: string
+  type: CustomProviderType
+  models: string[]
+  local: boolean
+}
+export interface CustomSaveResult extends ConfigStatus {
+  ok: true
+  endpoint: string
+  type: CustomProviderType
+  models: string[]
+  local: boolean
+}
+export interface CustomRequest {
+  endpoint: string
+  type: CustomProviderType
+  api_key?: string
+  allow_remote: boolean
 }
 
 // Fase 12: stato del server per il pulsante Quit e la chiusura automatica.
@@ -447,6 +481,10 @@ export const api = {
   // allow_remote: conferma esplicita per un indirizzo fuori dal PC
   testOllama: (url: string, model: string, allowRemote: boolean) =>
     request<OllamaTestResult>('/api/ollama/test', json('POST', { url, model, allow_remote: allowRemote })),
+  testCustom: (body: CustomRequest) => request<CustomTestResult>('/api/custom/test', json('POST', body)),
+  saveCustom: (
+    body: CustomRequest & { model: string; input_price: number; output_price: number },
+  ) => request<CustomSaveResult>('/api/custom/save', json('POST', body)),
   updateSettings: (body: {
     active_provider?: ProviderId
     model?: string

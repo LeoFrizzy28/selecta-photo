@@ -32,9 +32,17 @@ MAX_EVAL_TOKENS = 4096  # risposta massima di una valutazione (JSON di un lotto)
 class CloudProvider(VisionProvider):
     """Base dei provider con chiave: la chiave non compare mai in repr o messaggi."""
 
-    def __init__(self, api_key: str, model: str, transport: Transport | None = None) -> None:
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        transport: Transport | None = None,
+        endpoint: str | None = None,
+    ) -> None:
         super().__init__(model, transport)
         self._api_key = api_key
+        # Per i provider ufficiali è None e vale URL; per un custom è l'URL completo di inferenza.
+        self.endpoint = endpoint
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}(model={self.model!r})"
@@ -44,7 +52,8 @@ class CloudProvider(VisionProvider):
         return {}
 
     def evaluate(self, images: list[bytes], prompt: str) -> Evaluation:
-        return self._generate(images, prompt, MAX_EVAL_TOKENS, EVALUATE_TIMEOUT)
+        timeout = getattr(self, "evaluate_timeout", EVALUATE_TIMEOUT)
+        return self._generate(images, prompt, MAX_EVAL_TOKENS, timeout)
 
     def _generate(
         self, images: list[bytes], prompt: str, max_tokens: int, timeout: float
@@ -109,8 +118,9 @@ class AnthropicProvider(CloudProvider):
         model: str,
         transport: Transport | None = None,
         workspace_id: str = "",
+        endpoint: str | None = None,
     ) -> None:
-        super().__init__(api_key, model, transport)
+        super().__init__(api_key, model, transport, endpoint=endpoint)
         self._version = self.API_VERSION
         self._workspace_id = workspace_id
 
@@ -130,10 +140,9 @@ class AnthropicProvider(CloudProvider):
             for img in images
         ]
         content.append({"type": "text", "text": prompt})
-        headers = {
-            "Authorization": f"Bearer {self._api_key}",
-            "anthropic-version": self._version,
-        }
+        headers = {"anthropic-version": self._version}
+        if self._api_key or self.endpoint is None:
+            headers["Authorization"] = f"Bearer {self._api_key}"
         if self._workspace_id:
             headers["anthropic-workspace-id"] = self._workspace_id
         body = {
@@ -141,7 +150,7 @@ class AnthropicProvider(CloudProvider):
             "max_tokens": max_tokens,
             "messages": [{"role": "user", "content": content}],
         }
-        return self.URL, headers, body
+        return self.endpoint or self.URL, headers, body
 
     def _parse(self, data):
         text = "".join(
@@ -190,13 +199,17 @@ class OpenAIProvider(CloudProvider):
             }
             for img in images
         ]
-        headers = {"Authorization": f"Bearer {self._api_key}"}
+        headers = (
+            {"Authorization": f"Bearer {self._api_key}"}
+            if self._api_key or self.endpoint is None
+            else {}
+        )
         body = {
             "model": self.model,
             "max_completion_tokens": max_tokens,
             "messages": [{"role": "user", "content": content}],
         }
-        return self.URL, headers, body
+        return self.endpoint or self.URL, headers, body
 
     def _parse(self, data):
         choice = data["choices"][0]

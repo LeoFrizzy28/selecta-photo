@@ -28,7 +28,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .config import CLOUD_PROVIDERS, data_dir
+from .config import CLOUD_PROVIDERS, Config, ConfigError, data_dir, load_config
 
 log = logging.getLogger("selecta.pricing")
 
@@ -254,9 +254,32 @@ def load_pricing(builtin: Path | None = None, user: Path | None = None) -> Prici
     return result
 
 
-def model_prices(provider: str, model: str) -> tuple[float, float] | None:
-    """Prezzi in $ per milione di token (input, output); (0, 0) per Ollama, None se ignoti."""
-    if provider == "ollama":
+def model_prices(
+    provider: str, model: str, cfg: Config | None = None
+) -> tuple[float, float] | None:
+    """Prezzi in $ per milione di token (input, output), oppure `None` se ignoti.
+
+    Per `custom` e per Ollama i valori vengono dalle impostazioni provider-level: assenza o zero
+    valgono `(0, 0)`, quindi non ereditano mai i prezzi dei provider cloud. Per gli altri provider
+    si legge `pricing.toml`. `cfg` evita una rilettura del file durante una valutazione in corso;
+    senza `cfg` la funzione conserva un'API autonoma anche per i test e gli strumenti esterni.
+    """
+    if provider in ("custom", "ollama"):
+        if cfg is None:
+            try:
+                cfg = load_config()
+            except (ConfigError, OSError):
+                cfg = None
+        # Ollama legacy senza una sezione custom non ha prezzi inseriti: vale zero. Dopo la
+        # migrazione custom usa gli stessi valori provider-level, senza un caso speciale
+        # nel calcolo.
+        section = (
+            cfg.custom
+            if cfg is not None and (provider == "custom" or cfg.custom_section_present)
+            else None
+        )
+        if section is not None:
+            return section.input_price, section.output_price
         return 0.0, 0.0
     p = load_pricing().price(provider, model)
     return None if p is None else (p.input, p.output)

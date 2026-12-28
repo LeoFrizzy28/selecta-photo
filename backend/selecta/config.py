@@ -20,7 +20,7 @@ from pathlib import Path
 
 from platformdirs import user_data_dir
 
-from .urls import is_valid_service_url
+from .urls import is_valid_custom_origin, is_valid_service_url, validate_custom_origin
 
 APP_NAME = "Selecta"
 CONFIG_FILENAME = "config.toml"
@@ -30,10 +30,12 @@ DATA_DIR_ENV = "SELECTA_DATA_DIR"  # usata dai test e da chi vuole una cartella 
 DEFAULT_PORT = 8000
 MIN_PORT = 1024
 MAX_PORT = 65535
-PROVIDERS = ("gemini", "openai", "anthropic", "ollama")
+PROVIDERS = ("gemini", "openai", "anthropic", "ollama", "custom")
 CLOUD_PROVIDERS = ("gemini", "openai", "anthropic")
+CUSTOM_TYPES = ("openai", "anthropic", "ollama")
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
 MAX_KEY_LENGTH = 512  # le chiavi vere sono molto più corte: oltre è certamente un errore
+MAX_CUSTOM_MODEL_ID = 256
 # ID del workspace Anthropic: va in un'intestazione HTTP, quindi solo caratteri sicuri (negli
 # esempi ufficiali ha la forma `wrkspc_...`; il prefisso non è dichiarato obbligatorio).
 WORKSPACE_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
@@ -118,6 +120,47 @@ class OllamaConfig:
 
     url: str = DEFAULT_OLLAMA_URL
     model: str = ""
+
+
+@dataclass
+class CustomAPIConfig:
+    """Provider custom (`[custom]`): base URL, formato API, modello e prezzi.
+
+    La chiave è facoltativa e non compare in `repr`. I prezzi sono in USD per milione di token
+    e valgono per tutto il provider, non per il singolo modello.
+    """
+
+    endpoint: str = ""
+    type: str = "ollama"
+    api_key: str = field(default="", repr=False)
+    model: str = ""
+    input_price: float = 0.0
+    output_price: float = 0.0
+
+    def validate(self) -> None:
+        if self.type not in CUSTOM_TYPES:
+            raise ConfigError("unknown custom provider type")
+        if (
+            _has_control_chars(self.endpoint)
+            or _has_control_chars(self.model)
+            or _has_control_chars(self.api_key)
+        ):
+            raise ConfigError("invalid custom settings")
+        if len(self.endpoint) > 2048 or len(self.model) > MAX_CUSTOM_MODEL_ID:
+            raise ConfigError("invalid custom settings")
+        if self.model != self.model.strip():
+            raise ConfigError("invalid custom model")
+        if len(self.api_key) > MAX_KEY_LENGTH:
+            raise ConfigError("custom API key is too long")
+        if self.api_key and any(not (0x21 <= ord(ch) <= 0x7E) for ch in self.api_key):
+            raise ConfigError("custom API key contains invalid characters")
+        if any(not (math.isfinite(v) and v >= 0) for v in (self.input_price, self.output_price)):
+            raise ConfigError("invalid custom prices")
+
+
+# Alias breve per i chiamanti che non devono conoscere il nome storico dell'API.
+CustomConfig = CustomAPIConfig
+CustomProviderConfig = CustomAPIConfig
 
 
 @dataclass
@@ -449,6 +492,10 @@ class Config:
     xmp: XmpConfig = field(default_factory=XmpConfig)
     learning: LearningConfig = field(default_factory=LearningConfig)
     raw: RawConfig = field(default_factory=RawConfig)
+    custom: CustomAPIConfig = field(default_factory=CustomAPIConfig)
+    # Distingue l'assenza della sezione da una sezione `[custom]` vuota. Non è serializzata:
+    # serve soltanto per la migrazione non distruttiva della configurazione Ollama legacy.
+    custom_present: bool = field(default=False, compare=False, repr=False)
 
     @property
     def key_saved(self) -> bool:
@@ -467,8 +514,35 @@ class Config:
         return self.provider.name if self.provider.name in CLOUD_PROVIDERS else ""
 
     @property
+    def custom_section_present(self) -> bool:
+        """Sezione presente sul disco oppure valori custom già popolati in memoria."""
+        return self.custom_present or self.custom != CustomAPIConfig()
+
+    @property
+    def custom_configured(self) -> bool:
+        """La sezione custom è completa e il suo base URL è utilizzabile."""
+        if (
+            not self.custom_section_present
+            or not self.custom.model
+            or self.custom.type not in CUSTOM_TYPES
+        ):
+            return False
+        return is_valid_custom_origin(self.custom.endpoint, allow_legacy_path=True)
+
+    @property
+    def custom_local(self) -> bool:
+        """Località del provider custom; un indirizzo non valido non viene considerato remoto."""
+        try:
+            _, local = validate_custom_origin(self.custom.endpoint, allow_legacy_path=True)
+        except ValueError:
+            return True
+        return local
+
+    @property
     def configured(self) -> bool:
         """C'è un provider attivo utilizzabile (decide se mostrare la finestra di benvenuto)."""
+        if self.provider.name == "custom":
+            return self.custom_configured
         if self.provider.name == "ollama":
             return bool(self.ollama.model) and is_valid_service_url(self.ollama.url)
         return self.key_saved and self.key_owner == self.provider.name
@@ -489,6 +563,7 @@ class Config:
             raise ConfigError("API key contains invalid characters")
         if len(self.provider.api_key) > MAX_KEY_LENGTH:
             raise ConfigError("API key is too long")
+        self.custom.validate()
         wid = self.provider.anthropic_workspace_id
         if wid and not WORKSPACE_ID.fullmatch(wid):
             raise ConfigError("invalid Anthropic workspace ID")
@@ -581,6 +656,8 @@ def _from_dict(raw: dict) -> Config:
         metrics=_numeric_section(_section(raw, "metrics"), MetricsConfig),
         grouping=_numeric_section(_section(raw, "grouping"), GroupingConfig),
         ollama=_numeric_section(_section(raw, "ollama"), OllamaConfig),
+        custom=_numeric_section(_section(raw, "custom"), CustomAPIConfig),
+        custom_present="custom" in raw,
         evaluation=_numeric_section(_section(raw, "evaluation"), EvaluationConfig),
         export=_numeric_section(_section(raw, "export"), ExportConfig),
         rigor=_numeric_section(_section(raw, "rigor"), RigorConfig),
@@ -646,6 +723,17 @@ def _dumps(cfg: Config) -> str:
     raw_section = "".join(
         f"{f.name} = {_toml_value(getattr(cfg.raw, f.name))}\n" for f in fields(RawConfig)
     )
+    custom_section = ""
+    if cfg.custom_present or cfg.custom != CustomAPIConfig():
+        custom_section = (
+            "[custom]\n"
+            f"endpoint = {_toml_str(cfg.custom.endpoint)}\n"
+            f"type = {_toml_str(cfg.custom.type)}\n"
+            f"api_key = {_toml_str(cfg.custom.api_key)}\n"
+            f"model = {_toml_str(cfg.custom.model)}\n"
+            f"input_price = {_toml_value(cfg.custom.input_price)}\n"
+            f"output_price = {_toml_value(cfg.custom.output_price)}\n\n"
+        )
     return (
         "[app]\n"
         f"port = {cfg.app.port}\n"
@@ -661,7 +749,8 @@ def _dumps(cfg: Config) -> str:
         "[ollama]\n"
         f"url = {_toml_str(cfg.ollama.url)}\n"
         f"model = {_toml_str(cfg.ollama.model)}\n\n"
-        "[analysis]\n"
+        + custom_section
+        + "[analysis]\n"
         f"thumb_size = {cfg.analysis.thumb_size}\n"
         f"batch_size = {cfg.analysis.batch_size}\n\n"
         "[models]\n" + models + "\n"
@@ -713,6 +802,14 @@ def _desired(cfg: Config) -> dict[str, dict]:
             "anthropic_workspace_id": cfg.provider.anthropic_workspace_id,
         },
         "ollama": {"url": cfg.ollama.url, "model": cfg.ollama.model},
+        "custom": {
+            "endpoint": cfg.custom.endpoint,
+            "type": cfg.custom.type,
+            "api_key": cfg.custom.api_key,
+            "model": cfg.custom.model,
+            "input_price": cfg.custom.input_price,
+            "output_price": cfg.custom.output_price,
+        },
         "analysis": {
             "thumb_size": cfg.analysis.thumb_size,
             "batch_size": cfg.analysis.batch_size,
@@ -781,6 +878,10 @@ def _updated_text(text: str, cfg: Config) -> str | None:
     for section, values in _desired(cfg).items():
         current = raw.get(section)
         if current is None:
+            # Non aggiungiamo `[custom]` ai file legacy durante salvataggi non correlati:
+            # la migrazione avviene solo al primo salvataggio custom valido.
+            if section == "custom" and not cfg.custom_present and cfg.custom == CustomAPIConfig():
+                continue
             appended.append(f"\n[{section}]\n")
             appended += [f"{k} = {_toml_value(v)}\n" for k, v in values.items()]
             continue

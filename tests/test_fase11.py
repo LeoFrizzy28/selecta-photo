@@ -862,7 +862,7 @@ def test_endpoint_nuovi_protetti_e_id_limitati(sessione_coppie):
     )
 
 
-def test_migrazione_schema_10_a_11(tmp_path):
+def test_migrazione_schema_10_a_12(tmp_path):
     path = tmp_path / "vecchio.db"
     conn = sqlite3.connect(path)
     conn.executescript(
@@ -885,7 +885,7 @@ def test_migrazione_schema_10_a_11(tmp_path):
     db.init_db(path)
     conn = sqlite3.connect(path)
     try:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION == 11
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION == 12
         r = conn.execute(
             "SELECT kind, companion_path, meta_source, preview_source FROM photos"
         ).fetchone()

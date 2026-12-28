@@ -468,6 +468,7 @@ def test_registro_correzioni(sessione):
         "score",
         "defects",
         "reason",
+        "local",
         "created_at",
     }
     nomi = nomi_foto(client, sid).values()

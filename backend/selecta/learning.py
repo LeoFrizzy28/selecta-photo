@@ -104,7 +104,8 @@ def recent_rows(
     locale (Ollama), che non devono uscire dal PC verso un provider cloud."""
     if limit <= 0:
         return []
-    local = "" if include_local else "AND c.provider <> ? "
+    # Le righe legacy non hanno il flag: il provider Ollama viene riconosciuto anche senza di esso.
+    local = "" if include_local else "AND c.local = 0 AND c.provider <> ? "
     params: tuple = (limit,) if include_local else (LOCAL_PROVIDER, limit)
     return conn.execute(
         "SELECT c.id, c.provider, c.model, c.score, c.defects, c.reason, d.choice "
@@ -137,15 +138,21 @@ def examples_text(rows, max_chars: int) -> str:
     return EXAMPLES_HEADER + "".join(lines) + EXAMPLES_FOOTER
 
 
-def prompt_examples(conn: sqlite3.Connection, lcfg: LearningConfig, provider: str | None) -> str:
+def prompt_examples(
+    conn: sqlite3.Connection,
+    lcfg: LearningConfig,
+    provider: str | None,
+    *,
+    local: bool | None = None,
+) -> str:
     """Testo degli esempi da aggiungere al prompt; "" se l'apprendimento è disattivato.
 
-    Gli esempi vanno al provider con cui si valuta. Con un provider cloud (o sconosciuto) si
-    escludono le correzioni con note scritte da Ollama: le note di un modello locale non escono
-    mai dal PC. Con Ollama si usano tutte. L'impronta nella chiave della cache segue il testo."""
+    `local` deriva dall'endpoint effettivo: un provider custom remoto non riceve note scritte da
+    un modello locale, mentre un endpoint loopback le può ricevere. Senza il flag manteniamo la
+    compatibilità con i chiamanti che usano soltanto `provider == 'ollama'`."""
     if not lcfg.enabled or lcfg.max_examples <= 0:
         return ""
-    include_local = provider == LOCAL_PROVIDER
+    include_local = provider == LOCAL_PROVIDER if local is None else local
     return examples_text(recent_rows(conn, lcfg.max_examples, include_local), lcfg.max_chars)
 
 
@@ -168,6 +175,7 @@ def update_correction(
     provider: str,
     model: str,
     enabled: bool,
+    local: bool | None = None,
 ) -> None:
     """Allinea il registro alla decisione appena salvata. Non fa commit.
 
@@ -181,9 +189,12 @@ def update_correction(
         return
     assert result is not None
     defects = [d for d in result.get("defects", []) if isinstance(d, str)][:MAX_EXAMPLE_DEFECTS]
+    if local is None:
+        local = provider == LOCAL_PROVIDER
     conn.execute(
         "INSERT OR IGNORE INTO corrections "
-        "(decision_id, provider, model, score, defects, reason) VALUES (?, ?, ?, ?, ?, ?)",
+        "(decision_id, provider, model, score, defects, reason, local) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
         (
             decision_id,
             provider,
@@ -191,6 +202,7 @@ def update_correction(
             result["score"],
             json.dumps(defects),
             _clean(result.get("reason", ""), MAX_EXAMPLE_REASON_CHARS),
+            int(local),
         ),
     )
 

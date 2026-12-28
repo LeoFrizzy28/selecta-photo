@@ -8,7 +8,7 @@ restituisce mai all'interfaccia: si leggono solo i nomi dei modelli e le capacit
 
 from __future__ import annotations
 
-from ..urls import ServiceUrlError, validate_service_url
+from ..urls import ServiceUrlError, validate_custom_url, validate_service_url
 from .base import (
     EVALUATE_TIMEOUT,
     Evaluation,
@@ -41,17 +41,27 @@ def _names_match(installed: str, wanted: str) -> bool:
 class OllamaProvider(VisionProvider):
     name = "ollama"
 
-    def __init__(self, url: str, model: str, transport: Transport | None = None) -> None:
-        base, _ = validate_ollama_url(url)
+    def __init__(
+        self,
+        url: str,
+        model: str,
+        transport: Transport | None = None,
+        *,
+        allow_path: bool = False,
+        api_key: str = "",
+    ) -> None:
+        base, _ = (validate_custom_url(url) if allow_path else validate_ollama_url(url))
         super().__init__(model, transport or UrllibTransport(use_proxy=False))
         self.base = base
+        self._api_key = api_key
 
     def __repr__(self) -> str:
         return f"OllamaProvider(model={self.model!r})"
 
     def _call(self, method: str, path: str, body: dict | None, timeout: float):
+        headers = {"Authorization": f"Bearer {self._api_key}"} if self._api_key else {}
         try:
-            return self._send(method, self.base + path, {}, body, timeout)
+            return self._send(method, self.base + path, headers, body, timeout)
         except ProviderError as err:
             # Per un servizio locale «rete» significa «non raggiungibile».
             if err.kind in ("network", "timeout"):
@@ -99,7 +109,8 @@ class OllamaProvider(VisionProvider):
             "stream": False,
             "format": "json",
         }
-        resp = self._call("POST", "/api/chat", body, OLLAMA_EVALUATE_TIMEOUT)
+        timeout = getattr(self, "evaluate_timeout", OLLAMA_EVALUATE_TIMEOUT)
+        resp = self._call("POST", "/api/chat", body, timeout)
         if resp.status == 404:
             raise ProviderError("model_not_found")
         if resp.status != 200 or not isinstance(resp.data, dict):

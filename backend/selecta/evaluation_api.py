@@ -20,7 +20,14 @@ from .evaluation import EvaluationError, EvaluationJobs, estimate, plan_evaluati
 from .evaluation import progress_payload as eval_progress
 from .logging_filter import register_secret
 from .metrics import METRICS_VERSION
-from .providers import OllamaProvider, OllamaUrlError, VisionProvider, make_cloud_provider
+from .providers import (
+    OllamaProvider,
+    OllamaUrlError,
+    ProviderError,
+    VisionProvider,
+    make_cloud_provider,
+    make_custom_provider,
+)
 from .providers.catalog import effective_model
 from .security import require_same_origin
 from .sessions import RowId
@@ -48,6 +55,24 @@ def _provider(request: Request) -> tuple[VisionProvider, list[str]]:
             return OllamaProvider(cfg.ollama.url, cfg.ollama.model, transport), []
         except OllamaUrlError:
             raise _fail(409, "provider_not_configured") from None
+    if name == "custom":
+        if not cfg.custom_configured:
+            raise _fail(409, "provider_not_configured")
+        key = cfg.custom.api_key
+        register_secret(key, pinned=True)
+        try:
+            provider = make_custom_provider(
+                cfg.custom.endpoint,
+                cfg.custom.type,
+                key,
+                cfg.custom.model,
+                transport,
+                input_price=cfg.custom.input_price,
+                output_price=cfg.custom.output_price,
+            )
+        except (ValueError, ProviderError):
+            raise _fail(409, "provider_not_configured") from None
+        return provider, [key]
     if name not in CLOUD_PROVIDERS:
         raise _fail(409, "provider_not_configured")
     key = cfg.provider.api_key
@@ -88,10 +113,24 @@ def evaluate_estimate(session_id: RowId, request: Request) -> dict:
     try:
         _check_ready(conn, session_id)
         provider, _ = _provider(request)
-        plan = plan_evaluation(conn, session_id, cfg, provider.name, provider.model)
+        plan = plan_evaluation(
+            conn,
+            session_id,
+            cfg,
+            provider.name,
+            provider.model,
+            cache_namespace=getattr(provider, "cache_namespace", ""),
+            local=getattr(provider, "local", provider.name == "ollama"),
+        )
     finally:
         conn.close()
-    return estimate(plan, cfg, provider.name, provider.model)
+    return estimate(
+        plan,
+        cfg,
+        provider.name,
+        provider.model,
+        local=getattr(provider, "local", provider.name == "ollama"),
+    )
 
 
 @router.post("/{session_id}/evaluate", status_code=202)

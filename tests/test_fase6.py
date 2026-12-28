@@ -219,7 +219,8 @@ def test_stato_senza_chiave_mostra_il_benvenuto(client):
         "model": None,
         "configured": False,
     }
-    assert "api_key" not in r.text and 'key":"' not in r.text
+    assert '"api_key":"' not in r.text and 'key":"' not in r.text
+    assert s["custom"]["api_key_saved"] is False
 
 
 def test_catalogo_modelli_con_prezzi(client):
