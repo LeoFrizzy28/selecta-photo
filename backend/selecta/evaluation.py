@@ -318,7 +318,9 @@ def fixed_text_digest(rigor: str) -> str:
     return hashlib.sha256(body.encode("utf-8")).hexdigest()
 
 
-def prompt_key(profile: Profile, rigor: str, examples: str = "") -> str:
+def prompt_key(
+    profile: Profile, rigor: str, examples: str = "", cache_namespace: str = ""
+) -> str:
     """Versione del prompt salvata nella cache: versione fissa + profilo + rigore + impronta
     del profilo + impronta dei testi fissi (+ impronta degli esempi dell'apprendimento).
 
@@ -336,6 +338,10 @@ def prompt_key(profile: Profile, rigor: str, examples: str = "") -> str:
     )
     if examples:
         key += f":L{hashlib.sha256(examples.encode('utf-8')).hexdigest()[:12]}"
+    if cache_namespace:
+        # Il namespace non contiene la chiave API: due endpoint con lo stesso Model ID non
+        # condividono risultati, ma un cambio di prezzi non invalida la cache.
+        key += f":C{hashlib.sha256(cache_namespace.encode('utf-8')).hexdigest()[:16]}"
     return key
 
 
@@ -462,14 +468,19 @@ def plan_evaluation(
     provider: str,
     model: str,
     profiles: dict[str, Profile] | None = None,
+    *,
+    cache_namespace: str = "",
+    local: bool | None = None,
 ) -> Plan:
     profile, rigor = session_profile_and_rigor(conn, session_id, profiles)
     row = conn.execute("SELECT genre FROM sessions WHERE id = ?", (session_id,)).fetchone()
     genre = row["genre"] if row else ""
     # Profilo salvato nella sessione ma il suo file non c'è più (o non è valido): generico.
     missing = bool(genre) and genre != GENERIC.id and profile is GENERIC
-    examples = prompt_examples(conn, cfg.learning, provider)
-    key = prompt_key(profile, rigor, examples)
+    if local is None:
+        local = provider == "ollama" or (provider == "custom" and cfg.custom_local)
+    examples = prompt_examples(conn, cfg.learning, provider, local=local)
+    key = prompt_key(profile, rigor, examples, cache_namespace=cache_namespace)
     photos, scenes, excluded = select_candidates(conn, session_id, cfg, rigor)
     candidates = [c for s in scenes for c in s]
     cached = cached_results(conn, candidates, provider, model, key)
@@ -483,14 +494,21 @@ def plan_evaluation(
 # ---------- prezzi e stima ----------
 
 
-def prices(provider: str, model: str) -> tuple[float, float] | None:
-    """Prezzi in $ per milione di token (input, output) da `pricing.toml`; (0, 0) per Ollama,
-    None se ignoti."""
-    return model_prices(provider, model)
+def prices(
+    provider: str, model: str, cfg: Config | None = None
+) -> tuple[float, float] | None:
+    """Prezzi provider-level per custom/Ollama, `pricing.toml` per i provider cloud."""
+    return model_prices(provider, model, cfg=cfg)
 
 
-def cost_of(provider: str, model: str, tokens_in: int, tokens_out: int) -> float | None:
-    p = prices(provider, model)
+def cost_of(
+    provider: str,
+    model: str,
+    tokens_in: int,
+    tokens_out: int,
+    cfg: Config | None = None,
+) -> float | None:
+    p = prices(provider, model, cfg=cfg)
     if p is None:
         return None
     return (tokens_in * p[0] + tokens_out * p[1]) / 1_000_000
@@ -530,7 +548,14 @@ def calibrated_tokens(
     return tokens_in, tokens_out
 
 
-def estimate(plan: Plan, cfg: Config, provider: str, model: str) -> dict:
+def estimate(
+    plan: Plan,
+    cfg: Config,
+    provider: str,
+    model: str,
+    *,
+    local: bool | None = None,
+) -> dict:
     """Stima prima di partire: nessuna richiesta al provider.
 
     I token si stimano con la taratura per provider e modello di `pricing.toml` (Fase 9); le
@@ -540,12 +565,14 @@ def estimate(plan: Plan, cfg: Config, provider: str, model: str) -> dict:
     tokens_in, tokens_out = calibrated_tokens(
         plan.batches, provider, model, plan.profile, plan.rigor, plan.examples
     )
-    cost = cost_of(provider, model, tokens_in, tokens_out)
+    cost = cost_of(provider, model, tokens_in, tokens_out, cfg=cfg)
     pricing = load_pricing()
+    if local is None:
+        local = provider == "ollama" or (provider == "custom" and cfg.custom_local)
     return {
         "provider": provider,
         "model": model,
-        "local": provider == "ollama",
+        "local": local,
         "photos": plan.photos,
         "candidates": len(plan.candidates),
         "excluded": plan.excluded,
@@ -808,6 +835,8 @@ class EvaluationRun:
         self.provider = provider
         self.provider_name = provider.name
         self.model = provider.model
+        self.cache_namespace = getattr(provider, "cache_namespace", "")
+        self.local = getattr(provider, "local", provider.name == "ollama")
         self.cfg = cfg
         self.stop = stop or threading.Event()
         self.clock = clock
@@ -1008,7 +1037,15 @@ class EvaluationRun:
             conn.close()
 
     def _run(self, conn: sqlite3.Connection) -> str:
-        plan = plan_evaluation(conn, self.session_id, self.cfg, self.provider_name, self.model)
+        plan = plan_evaluation(
+            conn,
+            self.session_id,
+            self.cfg,
+            self.provider_name,
+            self.model,
+            cache_namespace=self.cache_namespace,
+            local=self.local,
+        )
         self.profile, self.rigor, self.key = plan.profile, plan.rigor, plan.key
         self.examples = plan.examples
         self._save_cache_hits(conn, plan)
@@ -1089,13 +1126,14 @@ class EvaluationRun:
             conn.execute(
                 "UPDATE sessions SET eval_status = 'running', eval_error = '', eval_total = ?, "
                 "eval_done = ?, eval_cached = ?, eval_errors = 0, eval_provider = ?, "
-                "eval_model = ?, eval_prompt = ?, "
+                "eval_local = ?, eval_model = ?, eval_prompt = ?, "
                 f"eval_req_from = {_LAST_REQUEST_ID} WHERE id = ?",
                 (
                     len(plan.candidates),
                     len(plan.cached),
                     len(plan.cached),
                     self.provider_name,
+                    int(self.local),
                     self.model,
                     self.key,
                     self.session_id,
@@ -1108,10 +1146,12 @@ class EvaluationRun:
 
     def _insert_requests(self, conn: sqlite3.Connection, out: BatchOutcome) -> None:
         for r in out.requests:
-            cost = cost_of(self.provider_name, self.model, r.tokens_in, r.tokens_out) or 0.0
+            cost = cost_of(
+                self.provider_name, self.model, r.tokens_in, r.tokens_out, cfg=self.cfg
+            ) or 0.0
             conn.execute(
                 "INSERT INTO ai_requests (session_id, provider, model, photos, tokens_in, "
-                "tokens_out, cost, outcome, duration_ms) VALUES (?,?,?,?,?,?,?,?,?)",
+                "tokens_out, cost, outcome, duration_ms, local) VALUES (?,?,?,?,?,?,?,?,?,?)",
                 (
                     self.session_id,
                     self.provider_name,
@@ -1122,6 +1162,7 @@ class EvaluationRun:
                     cost,
                     r.outcome,
                     r.duration_ms,
+                    int(self.local),
                 ),
             )
 
@@ -1438,8 +1479,9 @@ class EvaluationJobs:
             try:  # i contatori del progresso ripartono da zero subito, non dopo la pianificazione
                 conn.execute(
                     "UPDATE sessions SET eval_status = 'running', eval_error = '', "
+                    "eval_local = ?, "
                     f"eval_req_from = {_LAST_REQUEST_ID} WHERE id = ?",
-                    (session_id,),
+                    (int(getattr(provider, "local", provider.name == "ollama")), session_id),
                 )
                 conn.commit()
             finally:

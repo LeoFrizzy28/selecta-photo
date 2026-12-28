@@ -167,10 +167,11 @@ class _LearningContext:
                 self.ai_pick_of[pid] = g.get("ai_pick")
         self.results = session_results(conn, session_id)
         row = conn.execute(
-            "SELECT eval_provider, eval_model FROM sessions WHERE id = ?", (session_id,)
+            "SELECT eval_provider, eval_model, eval_local FROM sessions WHERE id = ?", (session_id,)
         ).fetchone()
         self.provider = row["eval_provider"] if row else ""
         self.model = row["eval_model"] if row else ""
+        self.local = bool(row["eval_local"]) if row else False
 
     def record(self, d: DecisionItem) -> None:
         if d.choice == "clear":
@@ -191,6 +192,7 @@ class _LearningContext:
             self.provider,
             self.model,
             self.enabled,
+            local=self.local or self.provider == "ollama",
         )
 
 

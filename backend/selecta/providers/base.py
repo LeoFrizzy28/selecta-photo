@@ -110,6 +110,11 @@ class VisionProvider(ABC):
     def __init__(self, model: str, transport: Transport | None = None) -> None:
         self.model = model
         self.transport = transport or UrllibTransport()
+        # Metadati usati da valutazione, cache, privacy e stime. I provider ufficiali mantengono
+        # i valori predefiniti; il factory custom li sostituisce con quelli dell'endpoint reale.
+        self.cache_namespace = ""
+        self.local = self.name == "ollama"
+        self.price_pair: tuple[float, float] | None = None
 
     @abstractmethod
     def evaluate(self, images: list[bytes], prompt: str) -> Evaluation:

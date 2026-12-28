@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .config import db_path
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions (
@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     eval_cached   INTEGER NOT NULL DEFAULT 0,    -- di cui presi dalla cache
     eval_errors   INTEGER NOT NULL DEFAULT 0,    -- candidati non valutati (risposta non valida…)
     eval_provider TEXT NOT NULL DEFAULT '',      -- chiave dei risultati mostrati: provider,
+    eval_local    INTEGER NOT NULL DEFAULT 0,    -- endpoint loopback dell'ultima valutazione
     eval_model    TEXT NOT NULL DEFAULT '',      -- modello e versione del prompt dell'ultima
     eval_prompt   TEXT NOT NULL DEFAULT '',      -- valutazione avviata
     eval_req_from INTEGER NOT NULL DEFAULT 0,    -- ultimo ai_requests.id prima di questa
@@ -140,7 +141,8 @@ CREATE TABLE IF NOT EXISTS ai_requests (
     cost        REAL NOT NULL DEFAULT 0,
     outcome     TEXT NOT NULL,  -- ok, invalid_json, oppure il tipo d'errore del provider
     created_at  TEXT NOT NULL DEFAULT (datetime('now')),
-    duration_ms INTEGER  -- (Fase 9) durata della chiamata al provider; NULL per le righe vecchie
+    duration_ms INTEGER, -- (Fase 9) durata della chiamata al provider; NULL per le righe vecchie
+    local       INTEGER NOT NULL DEFAULT 0  -- endpoint loopback; 1 per Ollama/custom locale
 );
 
 CREATE TABLE IF NOT EXISTS decisions (
@@ -166,6 +168,7 @@ CREATE TABLE IF NOT EXISTS corrections (
     score        REAL,
     defects      TEXT NOT NULL DEFAULT '[]',  -- JSON: elenco di stringhe brevi
     reason       TEXT NOT NULL DEFAULT '',    -- motivazione breve dell'AI
+    local        INTEGER NOT NULL DEFAULT 0,  -- note scritte da un endpoint loopback
     created_at   TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -269,6 +272,11 @@ _PHOTOS_V11_COLUMNS = {
 }
 _IMPORT_ERRORS_V11_COLUMNS = {"kind": "TEXT NOT NULL DEFAULT 'error'"}
 
+# Fase 12: località dell'endpoint effettivo per custom, necessaria a privacy e statistiche.
+_SESSIONS_V12_COLUMNS = {"eval_local": "INTEGER NOT NULL DEFAULT 0"}
+_AI_REQUESTS_V12_COLUMNS = {"local": "INTEGER NOT NULL DEFAULT 0"}
+_CORRECTIONS_V12_COLUMNS = {"local": "INTEGER NOT NULL DEFAULT 0"}
+
 
 def _migrate(conn: sqlite3.Connection) -> None:
     """Porta un database creato con una versione precedente allo schema attuale."""
@@ -281,13 +289,24 @@ def _migrate(conn: sqlite3.Connection) -> None:
             **_SESSIONS_V4_COLUMNS,
             **_SESSIONS_V6_COLUMNS,
             **_SESSIONS_V7_COLUMNS,
+            **_SESSIONS_V12_COLUMNS,
         },
     )
     _add_missing(conn, "photo_metrics", {**_METRICS_V4_COLUMNS, **_METRICS_V5_COLUMNS})
     _add_missing(conn, "ai_results", _AI_RESULTS_V7_COLUMNS)
-    _add_missing(conn, "ai_requests", _AI_REQUESTS_V9_COLUMNS)
+    _add_missing(conn, "ai_requests", {**_AI_REQUESTS_V9_COLUMNS, **_AI_REQUESTS_V12_COLUMNS})
+    _add_missing(conn, "corrections", _CORRECTIONS_V12_COLUMNS)
     _add_missing(conn, "photos", _PHOTOS_V11_COLUMNS)
     _add_missing(conn, "import_errors", _IMPORT_ERRORS_V11_COLUMNS)
+    # Le righe legacy di Ollama sono locali; i provider custom hanno il flag salvato al momento
+    # della valutazione, quindi non vengono classificati dal nome del provider. La guardia sul
+    # flag rende il backfill una no-op dopo il primo passaggio: `init_db` richiama `_migrate` a
+    # ogni avvio e non deve riscrivere tutte le righe Ollama ogni volta.
+    conn.execute(
+        "UPDATE sessions SET eval_local = 1 WHERE eval_provider = 'ollama' AND eval_local = 0"
+    )
+    conn.execute("UPDATE ai_requests SET local = 1 WHERE provider = 'ollama' AND local = 0")
+    conn.execute("UPDATE corrections SET local = 1 WHERE provider = 'ollama' AND local = 0")
     conn.executescript(_INDEXES_V7)
     conn.executescript(_INDEXES_V11)
     _discard_outdated_metrics(conn)

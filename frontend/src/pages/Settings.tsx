@@ -1,9 +1,17 @@
 import { AlertTriangle, AppWindow, Brain, CheckCircle2, Cloud, Cpu, KeyRound, Loader2, SlidersHorizontal, XCircle } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api.ts'
-import type { Catalog, CloudProvider, ConfigStatus, LauncherStatus, LearningStatus, ProviderId } from '../api.ts'
+import type {
+  Catalog,
+  CloudProvider,
+  ConfigStatus,
+  CustomProviderType,
+  LauncherStatus,
+  LearningStatus,
+  ProviderId,
+} from '../api.ts'
 import { isLoopbackUrl, useConfig } from '../components/ConfigContext.tsx'
 import { launcherErrorText } from '../launcher.ts'
 import { TEXTS } from '../texts.ts'
@@ -68,7 +76,7 @@ function ProviderCard({
   canActivate: boolean
   icon: ReactNode
   title: string
-  body: string
+  body?: string
   children: ReactNode
 }) {
   return (
@@ -92,7 +100,7 @@ function ProviderCard({
         <div className="flex items-center gap-2 text-sm font-bold text-tw">
           {icon} {title}
         </div>
-        <p className="mt-1 text-xs text-t3">{body}</p>
+        {body && <p className="mt-1 text-xs text-t3">{body}</p>}
       </div>
       {children}
     </section>
@@ -374,37 +382,186 @@ function CloudCard({ status, catalog, onStatus }: { status: ConfigStatus; catalo
   )
 }
 
-function OllamaCard({ status, onStatus }: { status: ConfigStatus; onStatus: () => Promise<void> }) {
-  const [url, setUrl] = useState(status.ollama.url)
-  const [model, setModel] = useState(status.ollama.model ?? '')
+function validEndpointShape(value: string): boolean {
+  try {
+    const parsed = new URL(value.trim())
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      Boolean(parsed.hostname) &&
+      parsed.pathname === '/' &&
+      !parsed.username &&
+      !parsed.password &&
+      !parsed.search &&
+      !parsed.hash
+    )
+  } catch {
+    return false
+  }
+}
+
+function optionalPrice(value: string): number | null {
+  const text = value.trim()
+  if (!text) return 0
+  const number = Number(text)
+  return Number.isFinite(number) && number >= 0 ? number : null
+}
+
+function priceText(value: number): string {
+  return value === 0 ? '' : String(value)
+}
+
+function CustomCard({ status, onStatus }: { status: ConfigStatus; onStatus: () => Promise<void> }) {
+  const saved = status.custom
+  const [endpoint, setEndpoint] = useState(saved.endpoint)
+  const [apiKey, setApiKey] = useState('')
+  const [keyEdited, setKeyEdited] = useState(false)
+  const [type, setType] = useState<CustomProviderType>(saved.type)
+  const [model, setModel] = useState(saved.model ?? '')
+  const [models, setModels] = useState<string[]>([])
+  const [inputPrice, setInputPrice] = useState(priceText(saved.input_price))
+  const [outputPrice, setOutputPrice] = useState(priceText(saved.output_price))
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<Note | null>(null)
-  const [vision, setVision] = useState<boolean | null>(null)
-  // Conferma per un indirizzo fuori dal PC: vale solo per l'indirizzo per cui è stata data.
   const [confirmedFor, setConfirmedFor] = useState<string | null>(null)
-  const remote = !isLoopbackUrl(url)
-  const confirmed = remote && confirmedFor === url.trim()
+  const requestSerial = useRef(0)
+  const autoDone = useRef('')
+  const autoKey = `${saved.configured}|${saved.endpoint}|${saved.type}|${saved.model ?? ''}`
+  const remote = !isLoopbackUrl(endpoint)
+  const endpointValid = validEndpointShape(endpoint)
+  const confirmationKey = `${endpoint.trim()}|${type}`
+  const confirmed = !remote || confirmedFor === confirmationKey
+  // Omesso finché il campo non è stato toccato: il backend riusa la chiave salvata. Se l'utente
+  // tocca il campo e lo lascia vuoto, invia una stringa vuota per rimuoverla esplicitamente.
+  const keyForRequest = !keyEdited && saved.api_key_saved ? undefined : apiKey
 
-  const ping = async () => {
+  // Alla pagina carica una configurazione custom locale già salvata viene richiesti i modelli in
+  // modo asincrono. Per un endpoint remoto serve prima la conferma esplicita dell'utente.
+  useEffect(() => {
+    if (!saved.configured || autoDone.current === autoKey) return
+    const savedRemote = !isLoopbackUrl(saved.endpoint)
+    // Non valide una modifica non salvata e non contatto un endpoint remoto prima della conferma.
+    if (endpoint.trim() !== saved.endpoint || type !== saved.type) return
+    if (savedRemote && confirmedFor !== confirmationKey) return
+    autoDone.current = autoKey
+    const serial = ++requestSerial.current
+    let cancelled = false
+    queueMicrotask(() => {
+      if (!cancelled && serial === requestSerial.current) setBusy(true)
+    })
+    api
+      .testCustom({ endpoint: saved.endpoint, type: saved.type, allow_remote: savedRemote })
+      .then((r) => {
+        if (cancelled || serial !== requestSerial.current) return
+        setEndpoint(r.endpoint)
+        setModels(r.models)
+        setModel(saved.model && r.models.includes(saved.model) ? saved.model : (r.models[0] ?? ''))
+      })
+      .catch((e) => {
+        if (!cancelled && serial === requestSerial.current)
+          setNote({ tone: 'error', title: errorText(e) })
+      })
+      .finally(() => {
+        if (!cancelled && serial === requestSerial.current) setBusy(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    autoKey,
+    saved.configured,
+    saved.endpoint,
+    saved.type,
+    saved.model,
+    endpoint,
+    type,
+    confirmedFor,
+    confirmationKey,
+  ])
+
+  const invalidate = () => {
+    requestSerial.current += 1
+    setModels([])
+    setModel('')
+    setNote(null)
+  }
+
+  const testConnection = async () => {
+    if (!endpointValid) {
+      setNote({ tone: 'error', title: T.customEndpointInvalid })
+      return
+    }
+    if (!endpoint.trim() || (remote && !confirmed)) return
     setBusy(true)
     setNote(null)
-    setVision(null)
-    const m = model.trim()
-    const shown = url.trim()
+    const serial = ++requestSerial.current
+    autoDone.current = autoKey
     try {
-      const r = await api.testOllama(url, m, confirmed)
-      setUrl(r.url)
-      setVision(r.vision)
-      setNote({ tone: 'ok', title: T.connected, body: T.modelReady(r.model) })
+      const tested = await api.testCustom({
+        endpoint: endpoint.trim(),
+        type,
+        api_key: keyForRequest,
+        allow_remote: confirmed,
+      })
+      if (serial !== requestSerial.current) return
+      setEndpoint(tested.endpoint)
+      setModels(tested.models)
+      const selected = model && tested.models.includes(model) ? model : (tested.models[0] ?? '')
+      setModel(selected)
+      if (!selected) {
+        setNote({ tone: 'error', title: T.noModels })
+        return
+      }
+      setNote({ tone: 'ok', title: T.customTested, body: T.customModels(tested.models.length) })
+    } catch (e) {
+      if (serial === requestSerial.current) setNote({ tone: 'error', title: errorText(e) })
+    } finally {
+      if (serial === requestSerial.current) setBusy(false)
+    }
+  }
+
+  const saveSettings = async () => {
+    if (!endpointValid) {
+      setNote({ tone: 'error', title: T.customEndpointInvalid })
+      return
+    }
+    if (!endpoint.trim() || (remote && !confirmed)) return
+    if (!model || !models.includes(model)) {
+      setNote({ tone: 'error', title: T.noModels })
+      return
+    }
+    const input = optionalPrice(inputPrice)
+    const output = optionalPrice(outputPrice)
+    if (input === null || output === null) {
+      setNote({ tone: 'error', title: T.invalidPrice })
+      return
+    }
+    setBusy(true)
+    setNote(null)
+    const serial = ++requestSerial.current
+    try {
+      const result = await api.saveCustom({
+        endpoint: endpoint.trim(),
+        type,
+        api_key: keyForRequest,
+        allow_remote: confirmed,
+        model,
+        input_price: input,
+        output_price: output,
+      })
+      if (serial !== requestSerial.current) return
+      setEndpoint(result.endpoint)
+      setModels(result.models)
+      setModel(result.custom.model ?? model)
+      setApiKey('')
+      setKeyEdited(false)
+      // Evita una seconda validazione automatica quando refresh aggiorna lo stato salvato.
+      autoDone.current = `true|${result.endpoint}|${type}|${result.custom.model ?? model}`
+      setNote({ tone: 'ok', title: T.customSaved, body: T.customModels(result.models.length) })
       await onStatus()
     } catch (e) {
-      const kind = e instanceof ApiError ? e.kind : null
-      if (kind === 'unreachable') setNote({ tone: 'error', title: T.unreachable(shown), body: T.unreachableHint })
-      else if (kind === 'model_not_found')
-        setNote({ tone: 'error', title: T.modelNotFound(m), body: T.modelNotFoundHint(m) })
-      else setNote({ tone: 'error', title: errorText(e) })
+      if (serial === requestSerial.current) setNote({ tone: 'error', title: errorText(e) })
     } finally {
-      setBusy(false)
+      if (serial === requestSerial.current) setBusy(false)
     }
   }
 
@@ -413,23 +570,24 @@ function OllamaCard({ status, onStatus }: { status: ConfigStatus; onStatus: () =
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault()
-        void ping()
+        void saveSettings()
       }}
     >
       <label>
-        <span className="flabel">{T.ollamaUrl}</span>
+        <span className="flabel">{T.customEndpoint}</span>
         <input
           className="input"
-          value={url}
+          value={endpoint}
           spellCheck={false}
           autoComplete="off"
+          disabled={busy}
           onChange={(e) => {
-            setUrl(e.target.value)
-            setNote(null)
+            setEndpoint(e.target.value)
+            setConfirmedFor(null)
+            invalidate()
           }}
         />
       </label>
-      {status.ollama.url_invalid && <NoteBox note={{ tone: 'error', title: T.urlInvalid }} />}
       {remote && (
         <div className="flex flex-col gap-2">
           <NoteBox note={{ tone: 'warn', title: T.remoteWarning }} />
@@ -437,39 +595,129 @@ function OllamaCard({ status, onStatus }: { status: ConfigStatus; onStatus: () =
             <input
               type="checkbox"
               className="mt-0.5 accent-blue"
-              checked={confirmed}
-              onChange={(e) => setConfirmedFor(e.target.checked ? url.trim() : null)}
+              disabled={busy}
+              checked={confirmedFor === confirmationKey}
+              onChange={(e) => setConfirmedFor(e.target.checked ? confirmationKey : null)}
             />
             {T.remoteConfirm}
           </label>
         </div>
       )}
+      <p className="text-xs text-t3">{T.customBody}</p>
+      {endpoint.trim() && !endpointValid && (
+        <p className="text-xs text-red">{T.customEndpointInvalid}</p>
+      )}
+      {saved.url_invalid && <NoteBox note={{ tone: 'error', title: T.customUrlInvalid }} />}
       <label>
-        <span className="flabel">{T.ollamaModel}</span>
+        <span className="flabel flex items-center gap-1.5">
+          <KeyRound size={12} /> {T.customKeyLabel}
+        </span>
         <input
+          type="password"
           className="input"
-          value={model}
-          placeholder={T.ollamaModelPlaceholder}
-          spellCheck={false}
+          value={apiKey}
+          placeholder={saved.api_key_saved ? T.customKeySavedPlaceholder : T.customKeyPlaceholder}
+          aria-label={T.customKeyLabel}
           autoComplete="off"
+          spellCheck={false}
+          disabled={busy}
           onChange={(e) => {
-            setModel(e.target.value)
-            setNote(null)
+            setApiKey(e.target.value)
+            setKeyEdited(true)
+            invalidate()
           }}
         />
+        <span className="mt-1 text-[10px] text-t3">{T.customKeyHint}</span>
       </label>
+      <div className="flex items-end gap-2">
+        <label className="flex-1">
+          <span className="flabel">{T.customType}</span>
+          <select
+            className="input"
+            value={type}
+            disabled={busy}
+            onChange={(e) => {
+              setType(e.target.value as CustomProviderType)
+              setConfirmedFor(null)
+              invalidate()
+            }}
+          >
+            <option value="openai">OpenAI compatible</option>
+            <option value="anthropic">Anthropic compatible</option>
+            <option value="ollama">Ollama compatible</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          className="btn btn-s shrink-0"
+          disabled={busy || !endpointValid || (remote && !confirmed)}
+          onClick={() => void testConnection()}
+        >
+          {busy ? <Loader2 size={14} className="animate-spin" /> : null}
+          {busy ? T.testing : T.test}
+        </button>
+      </div>
+      <label>
+        <span className="flabel">{T.customModel}</span>
+        <select
+          className="input"
+          value={models.includes(model) ? model : ''}
+          disabled={busy || models.length === 0}
+          onChange={(e) => setModel(e.target.value)}
+        >
+          {models.length === 0 && <option value="">—</option>}
+          {models.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label>
+          <span className="flabel">{T.customInputPrice}</span>
+          <input
+            type="number"
+            min={0}
+            step="any"
+            className="input"
+            value={inputPrice}
+            placeholder={T.priceOptional}
+            disabled={busy}
+            onChange={(e) => {
+              setInputPrice(e.target.value)
+              setNote(null)
+            }}
+          />
+        </label>
+        <label>
+          <span className="flabel">{T.customOutputPrice}</span>
+          <input
+            type="number"
+            min={0}
+            step="any"
+            className="input"
+            value={outputPrice}
+            placeholder={T.priceOptional}
+            disabled={busy}
+            onChange={(e) => {
+              setOutputPrice(e.target.value)
+              setNote(null)
+            }}
+          />
+        </label>
+      </div>
       <div>
         <button
           type="submit"
           className="btn btn-s"
-          disabled={busy || !url.trim() || !model.trim() || (remote && !confirmed)}
+          disabled={busy || !endpointValid || (remote && !confirmed) || !model || !models.includes(model)}
         >
           {busy ? <Loader2 size={14} className="animate-spin" /> : null}
-          {busy ? T.pinging : T.ping}
+          {busy ? T.saving : T.save}
         </button>
       </div>
       {note && <NoteBox note={note} />}
-      {vision === false && <NoteBox note={{ tone: 'warn', title: T.noVision }} />}
     </form>
   )
 }
@@ -672,7 +920,8 @@ export default function Settings() {
   const [activeError, setActiveError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (params.get('tab') === 'ollama') document.getElementById('ollama-card')?.scrollIntoView()
+    if (params.get('tab') === 'custom' || params.get('tab') === 'ollama')
+      document.getElementById('custom-card')?.scrollIntoView()
   }, [params, status])
 
   if (!status) {
@@ -691,8 +940,11 @@ export default function Settings() {
       setActiveError(errorText(e))
     }
   }
-  const cloudActive = status.active_provider !== 'ollama' && status.configured
-  const ollamaActive = status.active_provider === 'ollama' && status.configured
+  const cloudActive = status.key_provider === status.active_provider && status.configured
+  const legacyOllamaActive = status.active_provider === 'ollama' && status.ollama.configured
+  const customActive =
+    (status.active_provider === 'custom' && status.configured) || legacyOllamaActive
+  const customAvailable = status.custom.configured || status.ollama.configured
 
   return (
     <div className="h-full overflow-y-auto px-6 py-8 lg:px-12">
@@ -720,16 +972,15 @@ export default function Settings() {
           >
             <CloudCard status={status} catalog={catalog} onStatus={refresh} />
           </ProviderCard>
-          <div id="ollama-card" className="flex flex-1">
+          <div id="custom-card" className="flex flex-1" data-testid="custom-card">
             <ProviderCard
-              active={ollamaActive}
-              canActivate={status.ollama.configured}
-              onActivate={() => void activate('ollama')}
+              active={customActive}
+              canActivate={customAvailable}
+              onActivate={() => void activate(status.custom.configured ? 'custom' : 'ollama')}
               icon={<Cpu size={16} />}
-              title={T.ollamaTitle}
-              body={T.ollamaBody}
+              title={T.customTitle}
             >
-              <OllamaCard status={status} onStatus={refresh} />
+              <CustomCard status={status} onStatus={refresh} />
             </ProviderCard>
           </div>
         </div>

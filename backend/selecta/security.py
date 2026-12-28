@@ -10,6 +10,8 @@ router o su un singolo endpoint. Gli endpoint innocui (es. `/api/health`) non la
 
 from __future__ import annotations
 
+import ipaddress
+
 from fastapi import HTTPException, Request
 
 # `same-origin`: pagina servita dal server stesso; `none`: azione diretta dell'utente
@@ -18,6 +20,14 @@ ALLOWED_FETCH_SITES = {"same-origin", "none"}
 
 # Nomi con cui il browser raggiunge il server locale (gli stessi ammessi da TrustedHostMiddleware).
 LOOPBACK_NAMES = frozenset({"127.0.0.1", "localhost"})
+
+
+def _is_ip_host(name: str) -> bool:
+    try:
+        ipaddress.ip_address(name.strip("[]"))
+    except ValueError:
+        return False
+    return True
 
 
 def expected_origin(request: Request) -> str | None:
@@ -30,7 +40,9 @@ def expected_origin(request: Request) -> str | None:
     """
     host = (request.headers.get("host") or "").strip().lower()
     name, sep, port = host.rpartition(":")
-    if not sep or name not in LOOPBACK_NAMES:
+    # TrustedHostMiddleware ha già validato l'host: qui accettiamo anche gli IP locali
+    # consentiti per l'avvio su 0.0.0.0, non nomi arbitrari.
+    if not sep or (name not in LOOPBACK_NAMES and not _is_ip_host(name)):
         return None
     server = request.scope.get("server")
     if not server or len(server) < 2 or not isinstance(server[1], int):

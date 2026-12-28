@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import socket
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -37,9 +38,18 @@ from .xmp import router as xmp_router
 
 log = logging.getLogger("selecta")
 
-# Solo questi host nell'intestazione Host: difende da DNS rebinding sul server locale.
+def _local_addresses() -> list[str]:
+    """Indirizzi IP locali rilevati senza contatto di rete esterno."""
+    try:
+        return socket.gethostbyname_ex(socket.gethostname())[2]
+    except OSError:
+        return []
+
+
+# Host consentiti: loopback, l'indirizzo di bind e gli IP locali della macchina. Gli host
+# arbitrari (per esempio «evil.example») restano rifiutati per proteggere da DNS rebinding.
 # Fase 12: niente più «testserver» (i test usano http://127.0.0.1:8000, come il browser).
-ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
+ALLOWED_HOSTS = ["127.0.0.1", "localhost", "0.0.0.0", *_local_addresses()]
 
 # Frontend compilato: dentro il pacchetto (`selecta/web`, nella wheel e nell'eseguibile) oppure,
 # in sviluppo, `frontend/dist` del repository.
@@ -74,6 +84,7 @@ def create_app(frontend_dist: Path | None = None, lifecycle: Lifecycle | None = 
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         cfg = load_config()  # al primo avvio crea config.toml
         register_secret(cfg.provider.api_key, pinned=True)  # il filtro dei log oscura la chiave
+        register_secret(cfg.custom.api_key, pinned=True)  # anche quella del provider custom
         register_secret(cfg.provider.anthropic_workspace_id, pinned=True)  # e il workspace ID
         init_db()  # al primo avvio crea il database; ai successivi non tocca i dati
         mark_interrupted()  # sessioni rimaste a metà in un avvio precedente

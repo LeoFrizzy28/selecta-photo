@@ -67,6 +67,8 @@ def active_model(cfg: Config) -> tuple[str | None, str | None]:
     name = cfg.provider.name
     if name == "ollama":
         return ("ollama", cfg.ollama.model) if cfg.ollama.model else (None, None)
+    if name == "custom" and cfg.custom_configured:
+        return ("custom", cfg.custom.model)
     if name in CLOUD_PROVIDERS and cfg.key_saved and cfg.key_owner == name:
         return name, effective_model(name, cfg.provider.model, cfg.models.as_dict())
     return None, None
@@ -114,6 +116,7 @@ def count_jpegs(folder, recursive: bool, **limits) -> tuple[int, bool]:
 def estimate_for_photos(cfg: Config, photos: int, profile_id: str, rigor: str) -> dict:
     """Stima per `photos` foto, tutte candidate, in lotti pieni di `[analysis] batch_size`."""
     provider, model = active_model(cfg)
+    local = provider == "ollama" or (provider == "custom" and cfg.custom_local)
     profile = load_profiles().get(profile_id, GENERIC)
     rigor = rigor_of(rigor)
     pricing = load_pricing()
@@ -121,7 +124,7 @@ def estimate_for_photos(cfg: Config, photos: int, profile_id: str, rigor: str) -
         "photos": photos,
         "provider": provider,
         "model": model,
-        "local": provider == "ollama",
+        "local": local,
         "profile": {"id": profile.id, "name": profile.name},
         "rigor": rigor,
         "requests": 0,
@@ -141,11 +144,11 @@ def estimate_for_photos(cfg: Config, photos: int, profile_id: str, rigor: str) -
         batches.append([Candidate(i, b, "", "") for i in range(n)])
     conn = connect()  # esempi dell'apprendimento (Fase 10): fanno parte del testo inviato
     try:
-        examples = prompt_examples(conn, cfg.learning, provider)
+        examples = prompt_examples(conn, cfg.learning, provider, local=local)
     finally:
         conn.close()
     tin, tout = calibrated_tokens(batches, provider, model, profile, rigor, examples)
-    cost = cost_of(provider, model, tin, tout)
+    cost = cost_of(provider, model, tin, tout, cfg=cfg)
     out.update(
         requests=len(batches),
         tokens_in=tin,

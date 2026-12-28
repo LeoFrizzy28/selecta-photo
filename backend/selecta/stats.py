@@ -53,8 +53,8 @@ def _discard_reason(kinds: set[str], user_choice: str | None) -> str:
 
 def build_stats(conn, session_id: int, cfg) -> dict | None:
     s = conn.execute(
-        "SELECT folder, genre, strictness, created_at, updated_at, eval_provider, eval_model "
-        "FROM sessions WHERE id = ?",
+        "SELECT folder, genre, strictness, created_at, updated_at, eval_provider, eval_model, "
+        "eval_local FROM sessions WHERE id = ?",
         (session_id,),
     ).fetchone()
     if s is None:
@@ -85,7 +85,8 @@ def build_stats(conn, session_id: int, cfg) -> dict | None:
     req = conn.execute(
         "SELECT COUNT(*) AS n, COALESCE(SUM(tokens_in), 0) AS tin, COALESCE(SUM(tokens_out), 0) "
         "AS tout, COALESCE(SUM(cost), 0) AS cost, MAX(created_at) AS last, "
-        "SUM(provider = 'ollama') AS local FROM ai_requests WHERE session_id = ?",
+        "SUM(CASE WHEN local = 1 OR provider = 'ollama' THEN 1 ELSE 0 END) AS local "
+        "FROM ai_requests WHERE session_id = ?",
         (session_id,),
     ).fetchone()
     ai_done = conn.execute(
@@ -129,7 +130,10 @@ def build_stats(conn, session_id: int, cfg) -> dict | None:
             "tokens_out": req["tout"],
             "cost": round(req["cost"], 6),
             # Senza richieste (tutto dalla cache) vale il provider della sessione.
-            "local": (req["local"] == req["n"]) if req["n"] else s["eval_provider"] == "ollama",
+            "local": (req["local"] == req["n"])
+            if req["n"]
+            else s["eval_provider"] == "ollama"
+            or (s["eval_provider"] == "custom" and bool(s["eval_local"])),
         },
     }
 
